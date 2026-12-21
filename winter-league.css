@@ -228,3 +228,52 @@ button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
   .wl-lineup-grid { grid-template-columns: 1fr; }
   .wl-identity select, .wl-identity input { min-width: 0; flex: 1 1 160px; }
 }
+
+/* Add to calendar */
+.wl-inline { display: inline-flex; vertical-align: middle; margin-left: 6px; }
+.wl-cal { position: relative; display: inline-block; }
+.wl-cal summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--green-dark);
+  color: var(--green-dark);
+  background: white;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.wl-cal summary::-webkit-details-marker { display: none; }
+.wl-cal[open] summary { background: var(--green-light); }
+.wl-cal-menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 250px;
+  padding: 6px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.wl-cal-menu a,
+.wl-cal-buttons a {
+  display: block;
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: var(--green-dark);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+.wl-cal-menu a:hover { background: var(--green-light); }
+.wl-cal-menu .wl-cal-all { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 10px; }
+.wl-cal-confirm .wl-cal-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+.wl-cal-buttons a { display: inline-block; border: 1.5px solid var(--green-dark); background: white; }
+.wl-cal-buttons a:hover { background: var(--green-light); }
+@media (max-width: 600px) {
+  .wl-cal-menu { left: auto; right: 0; }
+  .wl-inline { display: flex; margin: 8px 0 0; }
+}
