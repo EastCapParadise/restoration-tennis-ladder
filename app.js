@@ -237,7 +237,6 @@ function showSeasonClosedReportMessage(form, message) {
       <p>Thanks for a great year! Match reporting will reopen when Season 2027 begins.</p>
       <div class="confirmation-links">
         <a href="${REGULAR_SEASON.archivePage}" class="button">Final Standings</a>
-        <a href="feedback.html" class="button-secondary">Share Feedback</a>
         <a href="tournament.html" class="button-secondary">Tournament</a>
       </div>
     </div>
@@ -251,7 +250,6 @@ function applySeasonCallout() {
     🏁 Season 2026 has wrapped up — thanks for a great year!<br>
     <a href="${REGULAR_SEASON.archivePage}" style="color:inherit;font-weight:700;">See the final standings</a>
     · <a href="tournament.html" style="color:inherit;font-weight:700;">End of Season Tournament</a> finals Friday, Nov 6
-    <a href="feedback.html" class="season-feedback-cta">📝 Share anonymous feedback on Season 2026 →</a>
   `;
 }
 
@@ -649,6 +647,7 @@ async function fetchPlayers() {
       sex,
       area,
       phone,
+      created_at,
       initial_rating,
       display_rating,
       dynamic_rating,
@@ -7142,8 +7141,12 @@ async function buildSeasonArchiveRows() {
   const sexMap = {};
   players.forEach((p) => { sexMap[p.id] = p.sex || ""; });
   const incompleteGamesDelta = computeIncompleteMatchGamesDelta(sosMatches);
+  // Players who joined after the cutoff (e.g. for the winter league) weren't
+  // part of the season.
+  const seasonEnd = Date.parse(REGULAR_SEASON.closesAt);
+  const seasonPlayers = players.filter((p) => !p.created_at || Date.parse(p.created_at) < seasonEnd);
 
-  const rows = players.map((p) => {
+  const rows = seasonPlayers.map((p) => {
     const delta = incompleteGamesDelta.get(Number(p.id)) || { won: 0, lost: 0 };
     return {
       id: p.id,
@@ -7279,7 +7282,7 @@ async function loadSeasonArchivePage() {
         ? ` Captured ${when.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}.`
         : "";
       note.className = "tournament-note tournament-note-locked";
-      note.innerHTML = `<strong>Final.</strong> Regular-season standings as of October 31, 2026 — the permanent record. They don't change.${escapeHtml(whenText)}`;
+      note.innerHTML = `<strong>Frozen October 31, 2026.</strong> Final regular-season standings at the season cutoff — the permanent record. They don't change.${escapeHtml(whenText)}`;
     } else {
       note.className = "tournament-note tournament-note-provisional";
       note.innerHTML = regularSeasonCutoffPassed()
