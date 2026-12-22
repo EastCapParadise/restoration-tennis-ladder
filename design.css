@@ -482,6 +482,10 @@ th[data-sort]:hover { color: var(--brand-800); background: var(--brand-50); }
   .c-area .area-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* still read by screen readers */
   .c-area .area-short { display: inline; }
   .wl-table.wl-players { min-width: 0; }
+  /* Must-attend / Commissioner tags drop under the name instead of widening the row */
+  .wl-players .wl-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; white-space: normal; }
+  .wl-players .wl-tags .wl-tag { margin: 0; white-space: normal; line-height: 1.25; max-width: 100%; }
+  .wl-players th, .wl-players td { padding-left: 8px; padding-right: 8px; }
   .stat-table:not(.show-more-stats) .c-pri { width: 44px; }
   .stat-table:not(.show-more-stats) .c-pri:last-child { width: 50px; }
   .stat-table:not(.show-more-stats) .c-sec { width: 44px; }

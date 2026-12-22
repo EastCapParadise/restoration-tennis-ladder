@@ -888,9 +888,9 @@
           const tags = [
             anchorOf.has(pid) ? `<span class="wl-tag gold">Must-attend · ${esc(anchorOf.get(pid))}</span>` : '',
             r.is_commissioner ? '<span class="wl-tag">Commissioner</span>' : ''
-          ].join(' ');
+          ].filter(Boolean).join(' ');
           return `<tr${pid === myId ? ' class="wl-me"' : ''}>
-            <td>${esc(nameOf(pid))} ${tags}</td>
+            <td>${esc(nameOf(pid))}${tags ? ` <span class="wl-tags">${tags}</span>` : ''}</td>
             <td class="c-area" title="${esc(r.area || '')}">${areaCellHtml(r.area)}</td>
             <td class="num">${s.mp}</td>
             <td class="num">${s.w}-${s.l}</td>
