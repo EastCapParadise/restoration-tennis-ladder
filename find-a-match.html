@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Google Analytics -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-DM3ZPBMBXE"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-DM3ZPBMBXE');
+  </script>
+  <title>Find a Match | Restoration Tennis Ladder</title>
+  <!-- Lists when named players are free, so keep it out of search engines. -->
+  <meta name="robots" content="noindex">
+  <meta name="google-site-verification" content="-WUQhE0nQxDcyfe0bvAdXng_w1UqHmoKCN-p1qYuMEE" />
+  <meta property="og:site_name" content="Restoration Tennis Ladder">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="find-a-match.css?v=1">
+  <link rel="stylesheet" href="design.css?v=8">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="header-brand">
+        <img src="images/logo.png" alt="Restoration Tennis Ladder logo" class="header-logo">
+        <span class="header-title">Restoration Tennis Ladder</span>
+      </a>
+      <nav class="desktop-nav">
+        <a href="index.html">Home</a>
+        <a href="rules.html">About</a>
+        <a href="join.html">Join</a>
+        <a href="ladder.html">Rankings</a>
+        <a href="final-standings.html">Final Standings</a>
+        <a href="find-a-match.html">Find a Match</a>
+        <a href="report.html">Report Match</a>
+        <a href="history.html">Match History</a>
+        <a href="photos.html">Photos</a>
+        <a href="contacts.html">Directory</a>
+      </nav>
+      <button class="hamburger-btn" aria-label="Open menu" aria-expanded="false">☰</button>
+    </div>
+    <div class="mobile-nav-menu" aria-hidden="true">
+      <a href="index.html">Home</a>
+      <a href="rules.html">About</a>
+      <a href="join.html">Join</a>
+      <a href="ladder.html">Rankings</a>
+      <a href="final-standings.html">Final Standings</a>
+      <a href="find-a-match.html">Find a Match</a>
+      <a href="report.html">Report Match</a>
+      <a href="history.html">Match History</a>
+      <a href="photos.html">Photos</a>
+      <a href="contacts.html">Directory</a>
+    </div>
+  </header>
+
+  <main id="find-a-match">
+    <header class="page-hero">
+      <p class="page-hero-eyebrow">Availability Board</p>
+      <h1>Find a Match</h1>
+      <p class="page-hero-sub">See who's free and when, then tap a name to get their number from the Directory and set it up.</p>
+      <p class="fm-hero-links"><a href="#my-availability">Set my availability</a> · <a href="#book-a-court">Book a court</a></p>
+    </header>
+
+    <div id="fm-flash" class="fm-flash" role="status" hidden></div>
+
+    <section class="card">
+      <div class="section-header">
+        <h2>Who's Free</h2>
+        <div class="fm-week-nav">
+          <button type="button" class="button-secondary" id="fm-prev" aria-label="Previous week">‹</button>
+          <strong id="fm-week-label" aria-live="polite"></strong>
+          <button type="button" class="button-secondary" id="fm-next" aria-label="Next week">›</button>
+        </div>
+      </div>
+      <div class="fm-days" id="fm-days" role="group" aria-label="Filter by day"></div>
+      <div id="fm-board"><p class="small-text">Loading the board…</p></div>
+    </section>
+
+    <section class="card fm-anchor" id="my-availability">
+      <h2>My Availability</h2>
+      <div id="fm-mine"><p class="small-text">Loading…</p></div>
+    </section>
+
+    <section class="card fm-anchor" id="book-a-court">
+      <h2>Book a Court</h2>
+      <div id="fm-courts"><p class="small-text">Loading…</p></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js?v=80"></script>
+  <script src="availability-core.js?v=1"></script>
+  <script src="find-a-match.js?v=1"></script>
+<script>
+  (function() {
+    var p = location.pathname.split('/').pop() || 'index.html';
+    document.querySelectorAll('.desktop-nav a').forEach(function(a) {
+      if (a.getAttribute('href').split('/').pop() === p) a.classList.add('nav-active');
+    });
+  }());
+</script>
+</body>
+</html>

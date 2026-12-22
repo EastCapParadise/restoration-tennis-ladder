@@ -3476,6 +3476,17 @@ async function loadDirectory() {
 
     setupDirectorySorting();
     renderDirectory(players);
+
+    // Links from Find a Match (contacts.html?player=ID) open on that player.
+    // Clearing the search box brings everyone back.
+    const linkedId = new URLSearchParams(window.location.search).get("player");
+    const linked = linkedId && players.find((player) => String(player.id) === linkedId);
+    const searchInput = document.getElementById("directory-search");
+    if (linked && searchInput && !searchInput.dataset.linked) {
+      searchInput.dataset.linked = "true";
+      searchInput.value = linked.name;
+    }
+    if (searchInput?.value) filterDirectoryPlayers(searchInput.value);
     setupStickyScrollbar(document.querySelector(".directory-table")?.closest(".table-wrap"));
   } catch (error) {
     console.error("Load directory error:", error);
@@ -5893,6 +5904,7 @@ async function openMyLadderModal() {
 
 // Runs personalization that responds to a player selection mid-session.
 async function applyMyLadderPersonalization() {
+  document.dispatchEvent(new CustomEvent("myladder:change"));
   if (document.getElementById("activity-feed")) await loadMyLadderCard();
   if (getLadderBodyEl()) await loadLadder();
   if (document.getElementById("history-list")) {

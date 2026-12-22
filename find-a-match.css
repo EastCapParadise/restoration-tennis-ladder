@@ -1,0 +1,102 @@
+/* Find a Match (find-a-match.html). Colors, type and spacing come from the
+   tokens in design.css. */
+.fm-hero-links a { font-weight: 700; }
+.fm-anchor { scroll-margin-top: 84px; }
+.fm-flash {
+  position: sticky;
+  top: calc(var(--header-h) + 12px);
+  z-index: 20;
+  margin-bottom: var(--sp-3);
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--win);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: var(--shadow-pop);
+}
+.fm-flash.error { background: var(--loss); }
+
+.card > .section-header:first-child:has(.fm-week-nav) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+}
+.fm-week-nav { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.fm-week-nav strong { min-width: 116px; text-align: center; }
+.fm-week-nav .button-secondary { width: 40px; height: 36px; padding: 0; font-size: 20px; }
+.fm-week-nav .button-secondary:disabled { opacity: 0.35; cursor: default; }
+.fm-days { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-3); }
+
+/* Week grid */
+.fm-grid { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; }
+.fm-grid th, .fm-grid td { padding: 8px; border-bottom: 1px solid var(--ink-100); white-space: normal; }
+.fm-grid tbody tr:last-child > * { border-bottom: 0; }
+.fm-grid thead th { text-align: center; border-bottom: 2px solid var(--ink-200); }
+.fm-grid thead th span { display: block; font-size: 15px; color: var(--ink-900); letter-spacing: 0; }
+.fm-grid thead th.fm-today { box-shadow: inset 0 3px 0 var(--accent); color: var(--brand-800); }
+.fm-grid th:first-child { width: 92px; text-align: left; }
+.fm-grid tbody th { vertical-align: top; color: var(--ink-800); }
+.fm-grid tbody th span { display: block; margin-top: 2px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink-500); }
+.fm-grid td { height: 92px; vertical-align: top; border-left: 1px solid var(--ink-100); }
+.fm-grid td.fm-past { background: var(--ink-50); }
+.table-wrap .fm-grid tbody td.fm-heat-1 { background: var(--brand-50); }
+.table-wrap .fm-grid tbody td.fm-heat-2 { background: var(--brand-100); }
+.table-wrap .fm-grid tbody td.fm-heat-3 { background: var(--brand-200); }
+.fm-count {
+  float: right;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  box-shadow: none;
+}
+.fm-names { font-size: 12.5px; line-height: 1.55; }
+.fm-names a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--brand-800); font-weight: 600; text-decoration: none; }
+.fm-names a:hover { text-decoration: underline; }
+.fm-more, .fm-more:hover, .fm-link, .fm-link:hover {
+  display: inline; padding: 0; border: 0; background: none; box-shadow: none;
+  color: var(--brand-700); font-size: inherit; text-decoration: underline;
+}
+.fm-hint { margin: 10px 0 0; }
+
+/* One day */
+.fm-day-title { margin-bottom: var(--sp-3); }
+.fm-block { border: 1px solid var(--ink-200); border-radius: var(--radius-md); overflow: hidden; margin-bottom: 12px; }
+.fm-block h4 { margin: 0; padding: 8px 14px; background: var(--ink-50); border-bottom: 1px solid var(--ink-200); font-size: 16px; text-transform: uppercase; }
+.fm-block h4 span { margin-left: 6px; font-family: var(--font-body); font-size: 12px; font-weight: 500; text-transform: none; color: var(--ink-500); }
+.fm-block ul, .fm-list { list-style: none; margin: 0; padding: 0; }
+.fm-block li { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(130px, auto); gap: 10px; align-items: baseline; padding: 10px 14px; font-size: 14px; }
+.fm-block li + li, .fm-list li + li { border-top: 1px solid var(--ink-100); }
+.fm-rating { color: var(--ink-500); font-variant-numeric: tabular-nums; }
+.fm-times { text-align: right; font-weight: 600; }
+
+/* My availability */
+.fm-mine-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); margin-top: var(--sp-3); }
+.fm-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; font-size: 14px; }
+.fm-remove { padding: 6px 10px; font-size: 12px; }
+.fm-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: var(--sp-3); }
+.fm-form label { flex: 1 1 100px; }
+.fm-form label:first-child { flex-basis: 100%; }
+.fm-form select, .fm-form input { display: block; width: 100%; margin-top: 4px; }
+.fm-form [type="submit"] { flex: 1 0 100%; }
+.fm-change-times { display: flex; gap: 10px; flex: 1 0 100%; }
+
+/* Book a court */
+.fm-courts-title { margin-top: var(--sp-4); }
+.fm-courts-list { margin: 0 0 var(--sp-3); padding-left: 20px; line-height: 1.8; }
+.fm-placeholder { padding: 12px 14px; border: 2px dashed var(--gold); border-radius: var(--radius-md); background: var(--warn-bg); color: var(--gold-ink); }
+.fm-courts-form { display: grid; gap: var(--sp-3); max-width: 560px; }
+.fm-courts-form input, .fm-courts-form textarea { display: block; width: 100%; margin-top: 4px; }
+
+/* Phones: the week grid shows counts only; tapping one opens that day. */
+@media (max-width: 767px) {
+  .fm-days { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .fm-days .filter-chip { padding: 9px 4px; }
+  .fm-names { display: none; }
+  .fm-grid th, .fm-grid td { padding: 6px 2px; }
+  .fm-grid th:first-child { width: 74px; padding-left: 8px; font-size: 10px; letter-spacing: 0.02em; }
+  .fm-grid td { height: 52px; padding: 0; vertical-align: middle; }
+  .fm-count { float: none; width: 100%; height: 52px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--brand-900); font-size: 20px; }
+  .fm-mine-grid { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+  .fm-block li { grid-template-columns: minmax(0, 1fr) auto auto; padding: 11px 12px; }
+}
