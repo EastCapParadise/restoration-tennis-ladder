@@ -22,8 +22,8 @@
   <meta name="robots" content="index, follow">
   <meta property="og:site_name" content="Restoration Tennis Ladder">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="style.css?v=67">
-  <link rel="stylesheet" href="design.css?v=8">
+  <link rel="stylesheet" href="style.css?v=68">
+  <link rel="stylesheet" href="design.css?v=9">
 </head>
 <body>
   <header class="site-header">
@@ -33,16 +33,20 @@
         <span class="header-title">Restoration Tennis Ladder</span>
       </a>
       <nav class="desktop-nav">
-        <a href="index.html">Home</a>
-        <a href="rules.html">About</a>
-        <a href="join.html">Join</a>
         <a href="ladder.html">Rankings</a>
-        <a href="final-standings.html">Final Standings</a>
         <a href="find-a-match.html">Find a Match</a>
         <a href="report.html">Report Match</a>
-        <a href="history.html">Match History</a>
-        <a href="photos.html">Photos</a>
-        <a href="contacts.html">Directory</a>
+        <a href="final-standings.html">Final Standings</a>
+        <div class="nav-more">
+          <button type="button" class="nav-more-btn" aria-expanded="false" aria-controls="nav-more-menu">More</button>
+          <div class="nav-more-menu" id="nav-more-menu">
+            <a href="rules.html">About</a>
+            <a href="join.html">Join</a>
+            <a href="history.html">Match History</a>
+            <a href="photos.html">Photos</a>
+            <a href="contacts.html">Directory</a>
+          </div>
+        </div>
       </nav>
       <button class="hamburger-btn" aria-label="Open menu" aria-expanded="false">☰</button>
     </div>
@@ -123,6 +127,7 @@
     </div>
   </div>
 
+  <script src="nav.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="season-archives.js?v=2"></script>

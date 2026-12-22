@@ -182,11 +182,58 @@ main {
   transform: scaleX(0);
   transition: transform 0.18s ease;
 }
-@media (max-width: 1240px) { .desktop-nav a { padding: 0 9px; } }  /* ten links in one row */
 .desktop-nav a:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
 .desktop-nav a:hover::after { transform: scaleX(0.5); }
 .desktop-nav a.nav-active { color: #fff; font-weight: 700; background: none; }
 .desktop-nav a.nav-active::after { transform: scaleX(1); }
+
+/* "More" menu (nav.js toggles aria-expanded). The button matches the links;
+   it carries the active underline when the current page is inside the menu. */
+.nav-more { position: relative; margin-right: var(--sp-2); }
+.nav-more-btn,
+.nav-more-btn:hover {
+  height: var(--header-h);
+  padding: 0 11px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+}
+.nav-more-btn::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: -4px 0 0 3px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.nav-more-btn[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+.nav-more-btn:hover,
+.nav-more-btn[aria-expanded="true"] { color: #fff; background: rgba(255, 255, 255, 0.06); }
+.nav-more:has(.nav-active) .nav-more-btn { color: #fff; font-weight: 700; box-shadow: inset 0 -4px 0 var(--accent); }
+.nav-more-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  min-width: 190px;
+  padding: var(--sp-2) 0;
+  background: var(--brand-900);
+  border-top: 2px solid var(--accent);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  box-shadow: var(--shadow-pop);
+}
+.nav-more-btn[aria-expanded="true"] + .nav-more-menu { display: block; }
+.nav-more-menu a { height: 42px; padding: 0 18px; border-left: 4px solid transparent; }
+.nav-more-menu a::after { display: none; }
+.nav-more-menu a.nav-active { border-left-color: var(--accent); background: rgba(198, 217, 46, 0.1); }
 
 .hamburger-btn {
   width: 44px;
