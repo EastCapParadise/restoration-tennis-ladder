@@ -913,11 +913,19 @@ function sortPlayers(players) {
 }
 
 
+const PODIUM_CLASSES = ["gold", "silver", "bronze"];
+
+// Rank cell: podium-colored badge for 1–3 (see .rank-badge in design.css),
+// plain number below that.
+function rankBadgeHtml(rank) {
+  const n = Number(rank);
+  return n >= 1 && n <= 3
+    ? `<span class="rank-badge ${PODIUM_CLASSES[n - 1]}" title="#${n}">${n}</span>`
+    : String(rank ?? "");
+}
+
 function getRankBadge(index) {
-  if (index === 0) return '<span class="rank-medal">🥇</span>';
-  if (index === 1) return '<span class="rank-medal">🥈</span>';
-  if (index === 2) return '<span class="rank-medal">🥉</span>';
-  return index + 1;
+  return rankBadgeHtml(index + 1);
 }
 
 function getRankMovementHtml(currentRank, previousRank) {
@@ -6554,8 +6562,8 @@ function renderSeasonArchiveTable() {
   });
 
   body.innerHTML = players.map((p) => `
-    <tr>
-      <td>${p.rank}</td>
+    <tr${p.rank >= 1 && p.rank <= 3 ? ` class="rank-${p.rank}"` : ""}>
+      <td>${rankBadgeHtml(p.rank)}</td>
       <td><a class="player-link" href="player.html?id=${encodeURIComponent(p.id)}">${escapeHtml(p.name || "")}</a></td>
       <td class="num">${p.ladder_points}</td>
       <td class="num">${p.wins}</td>

@@ -6,7 +6,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Google Analytics -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-DM3ZPBMBXE"></script>
@@ -23,6 +23,7 @@
   <meta property="og:site_name" content="Restoration Tennis Ladder">
   <meta property="og:type" content="website">
   <link rel="stylesheet" href="style.css?v=66">
+  <link rel="stylesheet" href="design.css?v=1">
 </head>
 <body>
   <header class="site-header">
@@ -62,8 +63,13 @@
   </header>
 
   <main>
+    <header class="page-hero">
+      <p class="page-hero-eyebrow">Open to all skill levels</p>
+      <h1>Join the Ladder</h1>
+      <p class="page-hero-sub">Sign up once and you'll appear in the Rankings and Directory, ready to play.</p>
+    </header>
     <section class="card">
-      <h2>Join the Ladder</h2>
+      <h2>Player Sign-Up</h2>
       <form id="join-form">
   <label for="name">Full Name (First + Last)</label>
   <input 
@@ -157,7 +163,7 @@
     </section>
   </main>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=75"></script>
+    <script src="app.js?v=76"></script>
 <script>
   (function() {
     var p = location.pathname.split('/').pop() || 'index.html';

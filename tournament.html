@@ -6,7 +6,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Google Analytics -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-DM3ZPBMBXE"></script>
@@ -23,6 +23,7 @@
   <meta property="og:site_name" content="Restoration Tennis Ladder">
   <meta property="og:type" content="website">
   <link rel="stylesheet" href="style.css?v=66">
+  <link rel="stylesheet" href="design.css?v=1">
 </head>
 <body>
   <header class="site-header">
@@ -62,9 +63,13 @@
   </header>
 
   <main id="tournament-page">
+    <header class="page-hero">
+      <p class="page-hero-eyebrow">Season Finale</p>
+      <h1>End of Season Tournament</h1>
+      <p class="page-hero-sub tournament-subtitle">Men's Open · Women's Open · Men's Club — finals night Friday, Nov 6 at Fitzgerald Stadium Court — the same court that hosts the DC Open</p>
+    </header>
     <section class="card">
-      <h2>End of Season Tournament</h2>
-      <p class="tournament-subtitle">Men's Open · Women's Open · Men's Club — finals night Friday, Nov 6 at Fitzgerald Stadium Court — the same court that hosts the DC Open</p>
+      <h2>Format &amp; Seeding</h2>
       <p>Three draws close out the season. The <strong>Men's Open</strong> and <strong>Women's Open</strong> are 16-player single-elimination draws, seeded 1–16 by ladder points. The <strong>Men's Club</strong> is a four-player single-elimination draw — Endel Liias, Jed Royal, James Janis, and Mac McCullough, seeded 1–4 by rating — with semifinals and a final.</p>
       <p>Open seeds come from ladder points alone, with strength of schedule breaking ties — the same rule as the rankings page — and are frozen at the Oct 12 standings snapshot. Everything before finals night is self-scheduled.</p>
       <p id="tournament-seed-source" class="tournament-note">Loading seeding source…</p>
@@ -199,7 +204,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="tournament-data.js?v=6"></script>
   <script src="tournament-core.js?v=4"></script>
-  <script src="app.js?v=75"></script>
+  <script src="app.js?v=76"></script>
 <script>
   (function() {
     var p = location.pathname.split('/').pop() || 'index.html';
