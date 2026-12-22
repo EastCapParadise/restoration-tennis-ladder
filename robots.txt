@@ -3,4 +3,6 @@ Allow: /
 Disallow: /admin.html
 Disallow: /winter-league.html
 Disallow: /feedback.html
+Disallow: /tournament.html
+Disallow: /events.html
 Sitemap: https://restotennis.com/sitemap.xml

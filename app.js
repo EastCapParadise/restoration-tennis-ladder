@@ -245,7 +245,7 @@ function showSeasonClosedReportMessage(form, message) {
       <p>Thanks for a great year! Match reporting will reopen when Season 2027 begins.</p>
       <div class="confirmation-links">
         <a href="${REGULAR_SEASON.archivePage}" class="button">Final Standings</a>
-        <a href="tournament.html" class="button-secondary">Tournament</a>
+        <a href="${REGULAR_SEASON.archivePage}#tournament-results" class="button-secondary">Tournament Results</a>
       </div>
     </div>
   `;
@@ -257,7 +257,7 @@ function applySeasonCallout() {
   el.innerHTML = `
     🏁 Season 2026 has wrapped up — thanks for a great year!<br>
     <a href="${REGULAR_SEASON.archivePage}" style="color:inherit;font-weight:700;">See the final standings</a>
-    · <a href="tournament.html" style="color:inherit;font-weight:700;">End of Season Tournament</a> finals Friday, Nov 6
+    · <a href="${REGULAR_SEASON.archivePage}#tournament-results" style="color:inherit;font-weight:700;">Tournament results</a>
   `;
 }
 
@@ -6634,7 +6634,7 @@ function renderSeasonArchiveHeading() {
   if (archive) {
     const asOf = formatArchiveDate(archive.asOf);
     if (title) title.textContent = `Final ${year} Season Standings`;
-    if (sub) sub.innerHTML = `Regular season · final as of ${escapeHtml(asOf)}. End-of-season <a href="tournament.html">tournaments</a> are separate and don't change these standings.`;
+    if (sub) sub.innerHTML = `Regular season · final as of ${escapeHtml(asOf)}. End-of-season <a href="#tournament-results">tournament</a> results are below and don't change these standings.`;
     document.title = `Final ${year} Season Standings | Restoration Tennis Ladder`;
     const when = archive.capturedAt ? new Date(archive.capturedAt) : null;
     const whenText = when && !Number.isNaN(when.getTime())
@@ -6685,6 +6685,7 @@ async function loadSeasonArchivePage() {
         history.replaceState(null, "", `${location.pathname}?${params}`);
         renderSeasonArchiveHeading();
         renderSeasonArchiveTable();
+        syncArchiveTournamentVisibility();
       });
     }
   }
@@ -6711,6 +6712,88 @@ async function loadSeasonArchivePage() {
     renderSeasonArchiveTable();
   }
   setupSeasonArchiveCaptureTool();
+  loadArchiveTournament();
+}
+
+/* ── Final Standings: end-of-season tournament (read-only) ───────────────────
+   The semifinals and final of each draw, built from the same data
+   tournament.html reads (tournament-data.js snapshot + tournament_results),
+   drawn as a compact vertical stack: two semifinals side by side, a thin
+   connector, then the final. Shown only with the season it closed out. */
+
+function archiveTournamentSeason() {
+  if (typeof tournamentConfig !== "function") return null;
+  const year = Number(String(tournamentConfig().snapshotDate || "").slice(0, 4));
+  return year || null;
+}
+
+function syncArchiveTournamentVisibility() {
+  const section = document.getElementById("tournament-results");
+  if (!section) return;
+  const year = archiveTournamentSeason();
+  section.hidden = !year || SEASON_ARCHIVE_STATE.season !== year;
+}
+
+function archiveTournamentSide(side, result, sideKey) {
+  const won = result && result.winnerSide === sideKey;
+  let right = "";
+  if (result) {
+    if (result.walkover) right = won ? `<span class="tb-tag">W.O.</span>` : "";
+    else right = `<span class="tb-score">${escapeHtml(tournamentSetGames(result.score, won))}</span>`;
+  }
+  const seed = side.seed ? `<span class="tb-seed">${side.seed}</span>` : `<span class="tb-seed"></span>`;
+  const label = side.known ? side.label : "TBD";
+  return `<div class="tb-side${result ? (won ? " tb-won" : " tb-lost") : ""}">${seed}<span class="tb-name" title="${escapeHtml(label)}">${escapeHtml(label)}</span>${right}</div>`;
+}
+
+function archiveTournamentMatch(match, extraClass) {
+  const foot = match.result ? tournamentCardFooter(match) : "";
+  return `<div class="tb-match ${extraClass}">
+      ${archiveTournamentSide(match.a, match.result, "a")}
+      ${archiveTournamentSide(match.b, match.result, "b")}
+      ${foot ? `<div class="tb-foot">${escapeHtml(foot)}</div>` : ""}
+    </div>`;
+}
+
+function renderArchiveBracket(id, rounds) {
+  const body = document.querySelector(`#${id} .tb-body`);
+  if (!body) return;
+  const final = rounds[rounds.length - 1][0];
+  const semis = rounds[rounds.length - 2];
+  const champ = final.result ? (final.result.winnerSide === "a" ? final.a : final.b) : null;
+  body.innerHTML = `
+    <div class="tb-round-label">Semifinals</div>
+    <div class="tb-semis">${semis.map((m) => archiveTournamentMatch(m, "tb-semi")).join("")}</div>
+    <div class="tb-connector" aria-hidden="true"></div>
+    <div class="tb-round-label tb-final-label">Final</div>
+    ${archiveTournamentMatch(final, "tb-final")}
+    ${champ && champ.known ? `<p class="tb-champ"><span class="tb-champ-label">Champion</span> ${escapeHtml(champ.label)}</p>` : ""}`;
+}
+
+async function loadArchiveTournament() {
+  const section = document.getElementById("tournament-results");
+  if (!section || typeof buildTournamentDraw !== "function") return;
+  syncArchiveTournamentVisibility();
+  const title = document.getElementById("tournament-results-title");
+  if (title && tournamentConfig().seasonLabel) title.textContent = tournamentConfig().seasonLabel;
+  try {
+    const [field] = await Promise.all([
+      loadTournamentField(fetchLiveTournamentStandings),
+      loadTournamentResults(supabaseClient)
+    ]);
+    [
+      { key: "men", id: "tb-men-open" },
+      { key: "women", id: "tb-women-open" },
+      { key: "club", id: "tb-men-club" }
+    ].forEach(({ key, id }) => renderArchiveBracket(id, buildTournamentDraw(key, field[key])));
+    // The section was hidden when the browser tried the #tournament-results jump
+    if (location.hash === "#tournament-results" && !section.hidden) section.scrollIntoView();
+  } catch (error) {
+    console.error("Tournament results load error:", error);
+    section.querySelectorAll(".tb-body").forEach((el) => {
+      el.innerHTML = `<p class="small-text">Unable to load tournament results right now.</p>`;
+    });
+  }
 }
 
 window.captureSeasonArchive = captureSeasonArchive;
