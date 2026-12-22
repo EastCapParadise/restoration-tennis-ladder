@@ -2176,30 +2176,14 @@ async function setupReportForm() {
       const scoringResult = calculateMatchScoring(scoringContext);
       const finalMatchPayload = buildMatchPayload({ formData, hydrated, scoringResult });
 
-      const { data: insertedMatch, error: matchError } = await supabaseClient
-        .from("matches")
-        .insert([finalMatchPayload])
-        .select("id")
-        .single();
-
-      if (matchError) {
-        showReportError(`Error saving match: ${matchError.message}`);
-        return;
-      }
-
-      const updateError = await applyPlayerUpdates({
+      const matchId = await saveMatch(form, finalMatchPayload, await buildReportPlayerChanges({
         team1Players: hydrated.team1Players,
         team2Players: hydrated.team2Players,
         winnerTeam: formData.winnerTeam,
         scoringResult,
         team1TotalGames: scoringContext.team1StandardGames,
         team2TotalGames: scoringContext.team2StandardGames
-      });
-
-      if (updateError) {
-        showReportError(`Match saved but player updates failed: ${updateError.message || updateError}`);
-        return;
-      }
+      }));
 
       const t1Names = hydrated.team1Players.filter(Boolean).map((p) => p.name || "?").join(" & ");
       const t2Names = hydrated.team2Players.filter(Boolean).map((p) => p.name || "?").join(" & ");
@@ -2235,9 +2219,7 @@ async function setupReportForm() {
         shareMatchResult(confirmMatchData, e.currentTarget);
       });
 
-      if (insertedMatch?.id) {
-        setupPhotoUploadSection(insertedMatch.id, message);
-      }
+      setupPhotoUploadSection(matchId, message);
 
       if (getLadderBodyEl()) await loadLadder();
       if (document.getElementById("history-list")) await loadMatchHistory();
@@ -2245,7 +2227,7 @@ async function setupReportForm() {
       if (document.getElementById("player-match-history")) await loadPlayerMatchHistory();
     } catch (error) {
       console.error("Unexpected submit error:", error);
-      showReportError("Something went wrong — please try again or text Michael at 832-833-1990.");
+      showReportError(saveMatchErrorText(error));
     }
   });
 }
@@ -2362,16 +2344,6 @@ async function handleRetiredMatchSubmit(form, message, showReportError) {
   message.innerHTML = '<p class="small-text">Logging incomplete match…</p>';
 
   try {
-    const ids = selectedIds.map(Number);
-    const { data: players, error: fetchErr } = await supabaseClient
-      .from("players")
-      .select("id, name, ladder_points, incomplete_matches")
-      .in("id", ids);
-    if (fetchErr) throw fetchErr;
-
-    const playerMap = {};
-    (players || []).forEach(p => { playerMap[p.id] = p; });
-
     const retiredPayload = {
       match_type:         "retired",
       is_completed:       false,
@@ -2395,17 +2367,9 @@ async function handleRetiredMatchSubmit(form, message, showReportError) {
       rating_change_p4:   0,
     };
 
-    const { error: insertErr } = await supabaseClient.from("matches").insert([retiredPayload]);
-    if (insertErr) throw insertErr;
-
-    await Promise.all(ids.map(id => {
-      const p = playerMap[id];
-      if (!p) return Promise.resolve();
-      return supabaseClient.from("players").update({
-        ladder_points:      (p.ladder_points || 0) + 5,
-        incomplete_matches: (p.incomplete_matches || 0) + 1,
-      }).eq("id", id);
-    }));
+    await saveMatch(form, retiredPayload, selectedIds.map((id) => ({
+      id: Number(id), ladder_points: 5, incomplete_matches: 1
+    })));
 
     form.style.display = "none";
     message.innerHTML = `
@@ -2421,7 +2385,7 @@ async function handleRetiredMatchSubmit(form, message, showReportError) {
     `;
   } catch (err) {
     console.error("Retired match submit error:", err);
-    showReportError("Something went wrong — please try again or text Michael at 832-833-1990.");
+    showReportError(saveMatchErrorText(err));
   }
 }
 
@@ -2464,7 +2428,7 @@ async function handleMiniGameSubmit(form, message, showReportError) {
   const idsToFetch = [p1Id, p3Id, ...(isMiniDoubles && p2Id ? [p2Id] : []), ...(isMiniDoubles && p4Id ? [p4Id] : [])];
   const { data: playersData, error: fetchErr } = await supabaseClient
     .from("players")
-    .select("id, name, ladder_points, mini_games_won, mini_games_lost, mini_points")
+    .select("id, name")
     .in("id", idsToFetch);
 
   if (fetchErr) { showReportError(`Error loading players: ${fetchErr.message}`); return; }
@@ -2507,33 +2471,19 @@ async function handleMiniGameSubmit(form, message, showReportError) {
     team2_total_games: gamesLost,
   };
 
-  const { data: inserted, error: insertErr } = await supabaseClient
-    .from("matches").insert([payload]).select("id").single();
-
-  if (insertErr) { showReportError(`Error saving match: ${insertErr.message}`); return; }
-
-  // Build player updates: team 1 earned gamesWon, team 2 earned gamesLost
-  // Guard on the player object directly (pl2/pl4 are already null for singles)
-  const teamUpdates = [
-    { player: pl1, pts: gamesWon,  won: gamesWon,  lost: gamesLost },
-    ...(pl2 ? [{ player: pl2, pts: gamesWon,  won: gamesWon,  lost: gamesLost }] : []),
-    { player: pl3, pts: gamesLost, won: gamesLost, lost: gamesWon  },
-    ...(pl4 ? [{ player: pl4, pts: gamesLost, won: gamesLost, lost: gamesWon  }] : []),
-  ];
-
-  const updateErrors = await Promise.all(
-    teamUpdates.map(({ player, pts, won, lost }) =>
-      supabaseClient.from("players").update({
-        ladder_points:   (player.ladder_points   || 0) + pts,
-        mini_games_won:  (player.mini_games_won  || 0) + won,
-        mini_games_lost: (player.mini_games_lost || 0) + lost,
-        mini_points:     (player.mini_points     || 0) + pts,
-      }).eq("id", player.id).then(r => r.error)
-    )
-  );
-
-  if (updateErrors.some(Boolean)) {
-    showReportError("Match saved but some player stats failed to update. Contact the commissioner.");
+  // Team 1 earned gamesWon, team 2 earned gamesLost (pl2/pl4 are null for singles)
+  const change = (player, won, lost) => ({
+    id: player.id, ladder_points: won, mini_points: won, mini_games_won: won, mini_games_lost: lost
+  });
+  let matchId;
+  try {
+    matchId = await saveMatch(form, payload, [
+      ...[pl1, pl2].filter(Boolean).map((p) => change(p, gamesWon, gamesLost)),
+      ...[pl3, pl4].filter(Boolean).map((p) => change(p, gamesLost, gamesWon))
+    ]);
+  } catch (error) {
+    console.error("Mini-game submit error:", error);
+    showReportError(saveMatchErrorText(error));
     return;
   }
 
@@ -2556,7 +2506,7 @@ async function handleMiniGameSubmit(form, message, showReportError) {
     </div>
   `;
 
-  if (inserted?.id) setupPhotoUploadSection(inserted.id, message);
+  setupPhotoUploadSection(matchId, message);
   if (getLadderBodyEl()) await loadLadder();
   if (document.getElementById("history-list")) await loadMatchHistory();
 }
@@ -3141,7 +3091,43 @@ function buildMatchPayload({ formData, hydrated, scoringResult }) {
   };
 }
 
-async function applyPlayerUpdates({
+/* Saves a match and its players' points in one step: all of it or none of it
+   (save_match in supabase/save_match.sql). Every path that logs a match uses
+   this; don't write matches and players separately.
+
+   owner       the form or dialog being submitted. It keeps one key across
+               retries, so sending it again after a dropped connection finds
+               the saved match instead of logging a second one.
+   changes     [{ id, …amounts to add }], one per player in the match.
+   completeId  set to finish an incomplete match in place.
+   Returns the match id; throws if the save failed or couldn't be confirmed. */
+const saveMatchKeys = new WeakMap();
+
+function newSaveKey() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const hex = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");   // Safari before 15.4
+}
+
+async function saveMatch(owner, match, changes, completeId = null) {
+  if (!saveMatchKeys.has(owner)) saveMatchKeys.set(owner, newSaveKey());
+  const { data, error } = await supabaseClient.rpc("save_match", {
+    p_match: match,
+    p_players: changes,
+    p_client_key: saveMatchKeys.get(owner),
+    p_complete_id: completeId
+  });
+  if (error) throw error;
+  return data;
+}
+
+function saveMatchErrorText(error) {
+  // P0001 = a message written for players in save_match.sql.
+  if (error?.code === "P0001") return escapeHtml(error.message);
+  return "We couldn't confirm that this saved. Press Submit again — it won't be logged twice. Still stuck? Text Michael at 832-833-1990.";
+}
+
+async function buildReportPlayerChanges({
   team1Players,
   team2Players,
   winnerTeam,
@@ -3160,91 +3146,24 @@ async function applyPlayerUpdates({
   const currentRankMap = {};
   sortedForRank.forEach((p, i) => { currentRankMap[p.id] = i + 1; });
 
-  const updates = [];
+  const change = (player, slot, won, gamesWon, gamesLost) => player && {
+    id: player.id,
+    rating: Number(scoringResult.ratingChanges[slot] || 0),
+    ladder_points: Number(scoringResult.ladderPoints[slot] || 0),
+    wins: won ? 1 : 0,
+    losses: won ? 0 : 1,
+    games_won: Number(gamesWon || 0),
+    games_lost: Number(gamesLost || 0),
+    matches_played: 1,
+    previous_rank: currentRankMap[player.id] ?? null
+  };
 
-  function pushUpdate(player, ratingChange, ladderPoints, won, gamesWon, gamesLost) {
-    if (!player) return;
-
-    const currentDisplayRating = Number(player.display_rating ?? player.dynamic_rating ?? 0);
-    const nextDisplayRating = roundToTwo(currentDisplayRating + Number(ratingChange || 0));
-
-    updates.push({
-      id: player.id,
-      display_rating: nextDisplayRating,
-      dynamic_rating: nextDisplayRating,
-      rating: Math.round(nextDisplayRating * 100),
-      ladder_points: Number(player.ladder_points || 0) + Number(ladderPoints || 0),
-      wins: Number(player.wins || 0) + (won ? 1 : 0),
-      losses: Number(player.losses || 0) + (won ? 0 : 1),
-      games_won: Number(player.games_won || 0) + Number(gamesWon || 0),
-      games_lost: Number(player.games_lost || 0) + Number(gamesLost || 0),
-      matches_played: Number(player.matches_played || 0) + 1,
-      previous_rank: currentRankMap[player.id] ?? null
-    });
-  }
-
-  const team1Won = winnerTeam === 1;
-  const team2Won = winnerTeam === 2;
-
-  pushUpdate(
-    team1Players[0],
-    scoringResult.ratingChanges[0],
-    scoringResult.ladderPoints[0],
-    team1Won,
-    team1TotalGames,
-    team2TotalGames
-  );
-
-  pushUpdate(
-    team1Players[1],
-    scoringResult.ratingChanges[1],
-    scoringResult.ladderPoints[1],
-    team1Won,
-    team1TotalGames,
-    team2TotalGames
-  );
-
-  pushUpdate(
-    team2Players[0],
-    scoringResult.ratingChanges[2],
-    scoringResult.ladderPoints[2],
-    team2Won,
-    team2TotalGames,
-    team1TotalGames
-  );
-
-  pushUpdate(
-    team2Players[1],
-    scoringResult.ratingChanges[3],
-    scoringResult.ladderPoints[3],
-    team2Won,
-    team2TotalGames,
-    team1TotalGames
-  );
-
-  for (const update of updates) {
-    const payload = {
-      display_rating: update.display_rating,
-      dynamic_rating: update.dynamic_rating,
-      rating: update.rating,
-      ladder_points: update.ladder_points,
-      wins: update.wins,
-      losses: update.losses,
-      games_won: update.games_won,
-      games_lost: update.games_lost,
-      matches_played: update.matches_played,
-      previous_rank: update.previous_rank
-    };
-
-    const { error } = await supabaseClient
-      .from("players")
-      .update(payload)
-      .eq("id", update.id);
-
-    if (error) return error;
-  }
-
-  return null;
+  return [
+    change(team1Players[0], 0, winnerTeam === 1, team1TotalGames, team2TotalGames),
+    change(team1Players[1], 1, winnerTeam === 1, team1TotalGames, team2TotalGames),
+    change(team2Players[0], 2, winnerTeam === 2, team2TotalGames, team1TotalGames),
+    change(team2Players[1], 3, winnerTeam === 2, team2TotalGames, team1TotalGames)
+  ].filter(Boolean);
 }
 
 /* =========================
@@ -5350,53 +5269,27 @@ async function handleCompleteMatch(matchId, originalMatch, overlay, isDoubles, o
       ladder_points_p4: t2p2 ? scoringResult.ladderPoints[3] : null,
     };
 
-    // Build player stat updates: subtract 5 participation pts, add full match pts
-    const t1Won = winnerTeam === 1, t2Won = winnerTeam === 2;
-    const buildUpd = (player, rc, lp, won, ownStd, oppStd) => {
-      if (!player) return null;
-      const nextRating = roundToTwo(Number(player.display_rating ?? player.dynamic_rating ?? 0) + Number(rc || 0));
-      return {
-        id: player.id,
-        display_rating: nextRating, dynamic_rating: nextRating, rating: Math.round(nextRating * 100),
-        ladder_points: Math.max(0, (player.ladder_points || 0) - 5) + Number(lp || 0),
-        wins:   (player.wins   || 0) + (won ? 1 : 0),
-        losses: (player.losses || 0) + (won ? 0 : 1),
-        games_won:  (player.games_won  || 0) + (ownStd || 0),
-        games_lost: (player.games_lost || 0) + (oppStd || 0),
-        matches_played:    (player.matches_played    || 0) + 1,
-        incomplete_matches: Math.max(0, (player.incomplete_matches || 0) - 1),
-      };
+    // Each player's 5 participation points come off as the real points go on.
+    const change = (player, slot, won, ownGames, oppGames) => player && {
+      id: player.id,
+      rating: Number(scoringResult.ratingChanges[slot] || 0),
+      ladder_points: Number(scoringResult.ladderPoints[slot] || 0) - 5,
+      wins: won ? 1 : 0,
+      losses: won ? 0 : 1,
+      games_won: ownGames,
+      games_lost: oppGames,
+      matches_played: 1,
+      incomplete_matches: -1,
     };
-    const playerUpdates = [
-      buildUpd(t1p1, scoringResult.ratingChanges[0], scoringResult.ladderPoints[0], t1Won, t1Std, t2Std),
-      buildUpd(t1p2, scoringResult.ratingChanges[1], scoringResult.ladderPoints[1], t1Won, t1Std, t2Std),
-      buildUpd(t2p1, scoringResult.ratingChanges[2], scoringResult.ladderPoints[2], t2Won, t2Std, t1Std),
-      buildUpd(t2p2, scoringResult.ratingChanges[3], scoringResult.ladderPoints[3], t2Won, t2Std, t1Std),
-    ].filter(Boolean);
 
-    // Convert the incomplete row into the completed match in place (same id) so
-    // its flat 5-pt participation credit can never linger beside the real result.
-    // The retired/is_completed filters make a stale card or double-click a no-op,
-    // and .select() lets us confirm a row actually changed — Supabase reports
-    // success even when RLS or the filters match nothing.
-    const { data: updatedRows, error: updErr } = await supabaseClient
-      .from("matches")
-      .update(completedMatchPayload)
-      .eq("id", matchId)
-      .eq("match_type", "retired")
-      .eq("is_completed", false)
-      .select("id");
-    if (updErr) throw updErr;
-    if (!updatedRows || updatedRows.length !== 1) {
-      throw new Error("This match was already completed or could not be updated. Please refresh the page — no points were changed.");
-    }
-
-    // Update player stats
-    for (const upd of playerUpdates) {
-      const { id, ...payload } = upd;
-      const { error: upErr } = await supabaseClient.from("players").update(payload).eq("id", id);
-      if (upErr) throw upErr;
-    }
+    // Turns the incomplete row into the completed match in place (same id), so
+    // its flat 5 can never linger beside the real result.
+    await saveMatch(overlay, completedMatchPayload, [
+      change(t1p1, 0, winnerTeam === 1, t1Std, t2Std),
+      change(t1p2, 1, winnerTeam === 1, t1Std, t2Std),
+      change(t2p1, 2, winnerTeam === 2, t2Std, t1Std),
+      change(t2p2, 3, winnerTeam === 2, t2Std, t1Std),
+    ].filter(Boolean), Number(matchId));
 
     overlay.remove();
     showShareToast("Match completed! Full points and ratings updated.");
@@ -5405,7 +5298,7 @@ async function handleCompleteMatch(matchId, originalMatch, overlay, isDoubles, o
     if (document.getElementById("player-match-history")) await loadPlayerMatchHistory();
   } catch (err) {
     console.error("Complete match error:", err);
-    showErr(`Error: ${err.message}`);
+    showErr(err?.code === "P0001" ? err.message : "We couldn't confirm that this saved. Please press Submit again. It won't count twice.");
     submitBtn.disabled = false;
     submitBtn.textContent = "Submit Final Result";
   }
