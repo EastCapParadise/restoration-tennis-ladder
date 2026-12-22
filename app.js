@@ -178,7 +178,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("gauntlet-section")) await loadGauntlet();
     if (document.getElementById("player-h2h-section")) await loadPlayerH2H();
     if (document.getElementById("player-doubles-section")) await loadDoublesPartners();
-    if (document.getElementById("dropin-section")) await renderDropInSection();
 
     if (document.getElementById("player-match-history")) {
       await loadPlayerMatchHistory();
@@ -211,7 +210,7 @@ const REGULAR_SEASON = {
   year: 2026,
   lastDay: "2026-10-31",
   closesAt: "2026-11-01T00:00:00-04:00",
-  archivePage: "season-2026.html"
+  archivePage: "final-standings.html"
 };
 
 function isRegularSeasonClosed() {
@@ -3785,46 +3784,10 @@ function buildMatchDisplay(match, playerMap) {
   };
 }
 
-
 // selfId: when viewing a player profile, pass their ID so their own name renders as plain text.
 // Data source: fetchMatches() and fetchMatchesForPlayer() both select all four
-// team_player_id slots and all four ladder_points_pX / mini_games_won_pX fields.
+// team_player_id slots and all four ladder_points_pX fields.
 // playerMap is built by fetchPlayerNamesForMatches() which collects all four IDs.
-function renderMiniMatchExtras(match, playerMap, selfId = null) {
-  const slots = [
-    { playerId: match.team1_player1_id, points: match.ladder_points_p1, gamesWon: match.mini_games_won_p1 },
-    { playerId: match.team1_player2_id, points: match.ladder_points_p2, gamesWon: match.mini_games_won_p1 },
-    { playerId: match.team2_player1_id, points: match.ladder_points_p3, gamesWon: match.mini_games_won_p3 },
-    { playerId: match.team2_player2_id, points: match.ladder_points_p4, gamesWon: match.mini_games_won_p3 },
-  ];
-
-  const activeSlots = slots.filter(s => s.playerId != null);
-
-  const nameObjs = activeSlots.map(s => ({ id: s.playerId, name: playerMap[s.playerId] })).filter(p => p.name);
-  const nameMap  = disambiguateNames(nameObjs);
-
-  const rows = activeSlots.map(({ playerId, points, gamesWon }) => {
-    const name = nameMap[playerId] || playerMap[playerId];
-    if (!name) {
-      console.warn("renderMiniMatchExtras: no name found for playerId", playerId, "— check playerMap fetch");
-    }
-    const dn = name || "Player";
-    const isSelf = selfId && Number(playerId) === Number(selfId);
-    const nameHtml = isSelf
-      ? escapeHtml(dn)
-      : `<a href="player.html?id=${playerId}" class="player-link">${escapeHtml(dn)}</a>`;
-    return `
-      <div class="match-extra-row">
-        <span class="match-extra-name">${nameHtml}</span>
-        <span class="match-extra-stat">Games Won: ${gamesWon ?? 0}</span>
-        <span class="match-extra-stat">Points: +${points ?? 0}</span>
-      </div>
-    `;
-  });
-
-  return rows.length ? `<div class="match-extras">${rows.join("")}</div>` : "";
-}
-
 function renderMatchExtras(match, playerMap, sexMap = {}, selfId = null) {
   const rows = [];
   const isDoubles = match.match_type === "Doubles";
@@ -4516,6 +4479,10 @@ async function fetchMatchesForPlayer(playerId) {
       set1_team2_games,
       set2_team1_games,
       set2_team2_games,
+      team1_total_games,
+      team2_total_games,
+      season_year,
+      submitted_by_name,
       match_notes,
       photo_url,
       mini_games_won_p1,
@@ -4562,6 +4529,116 @@ function getPlayerMatchPerspective(match, playerId, sexMap = {}) {
   return null;
 }
 
+// ── Player profile: season / career numbers ────────────────────────────────
+// Everything here is derived from the player's match rows, keyed by season
+// (season_year, falling back to the year of date_played), so a season's
+// numbers stay correct after later seasons begin. For the current season these
+// equal the players-table totals the Rankings page shows.
+
+function matchSeasonYear(match) {
+  const y = Number(match.season_year) || Number(String(match.date_played || "").slice(0, 4));
+  return Number.isFinite(y) && y > 0 ? y : null;
+}
+
+// Which team (1 or 2) and slot (1–4) the player occupies in a match.
+function playerSlotInMatch(match, playerId) {
+  const pid = Number(playerId);
+  if (Number(match.team1_player1_id) === pid) return { team: 1, slot: 1 };
+  if (Number(match.team1_player2_id) === pid) return { team: 1, slot: 2 };
+  if (Number(match.team2_player1_id) === pid) return { team: 2, slot: 3 };
+  if (Number(match.team2_player2_id) === pid) return { team: 2, slot: 4 };
+  return null;
+}
+
+function emptyPlayerTotals() {
+  return { played: 0, wins: 0, losses: 0, points: 0, gamesWon: 0, gamesLost: 0, miniWon: 0, miniLost: 0, incomplete: 0 };
+}
+
+// Map<seasonYear, totals> plus a "career" total across every season.
+function computePlayerSeasonTotals(matches, playerId) {
+  const bySeason = new Map();
+  const career = emptyPlayerTotals();
+  const add = (t, m, pos) => {
+    t.points += Number(m[`ladder_points_p${pos.slot}`] ?? 0);
+    if (m.match_type === "mini") {
+      const mine = pos.team === 1 ? m.mini_games_won_p1 : m.mini_games_won_p3;
+      const theirs = pos.team === 1 ? m.mini_games_won_p3 : m.mini_games_won_p1;
+      t.miniWon += Number(mine || 0);
+      t.miniLost += Number(theirs || 0);
+      return;
+    }
+    if (m.match_type === "retired") {
+      if (m.is_completed) return;
+      t.incomplete += 1;
+      // In-progress score counts toward games (same as Rankings).
+      const sets = parseScoreSets(m.score_text).filter(([a, b]) => a > 0 || b > 0);
+      const t1 = sets.reduce((sum, [a]) => sum + a, 0);
+      const t2 = sets.reduce((sum, [, b]) => sum + b, 0);
+      t.gamesWon += pos.team === 1 ? t1 : t2;
+      t.gamesLost += pos.team === 1 ? t2 : t1;
+      return;
+    }
+    t.played += 1;
+    if (m.winner_team === pos.team) t.wins += 1;
+    else if (m.winner_team) t.losses += 1;
+    t.gamesWon += Number((pos.team === 1 ? m.team1_total_games : m.team2_total_games) || 0);
+    t.gamesLost += Number((pos.team === 1 ? m.team2_total_games : m.team1_total_games) || 0);
+  };
+  for (const m of matches) {
+    const pos = playerSlotInMatch(m, playerId);
+    const year = matchSeasonYear(m);
+    if (!pos || !year) continue;
+    if (!bySeason.has(year)) bySeason.set(year, emptyPlayerTotals());
+    add(bySeason.get(year), m, pos);
+    add(career, m, pos);
+  }
+  return { bySeason, career };
+}
+
+// Overall and men's/women's rank, the same order as the Rankings page.
+async function computePlayerStandingRank(playerId) {
+  const [players, sosMatches] = await Promise.all([fetchPlayers(), fetchAllMatchesForSOS()]);
+  const sexMap = {};
+  players.forEach((p) => { sexMap[p.id] = p.sex || ""; });
+  const rows = players.map((p) => ({ ...p, sos: calculatePlayerSOS(p.id, sosMatches, sexMap) }));
+  const pid = Number(playerId);
+  const overall = sortPlayersForStandings(rows);
+  const me = overall.find((p) => Number(p.id) === pid);
+  if (!me) return null;
+  const ladder = me.sex ? sortPlayersForStandings(rows.filter((p) => p.sex === me.sex)) : [];
+  return {
+    overall: overall.indexOf(me) + 1,
+    overallOf: overall.length,
+    ladder: ladder.length ? ladder.findIndex((p) => Number(p.id) === pid) + 1 : null,
+    ladderOf: ladder.length,
+    ladderLabel: me.sex === "Man" ? "Men's" : me.sex === "Woman" ? "Women's" : null
+  };
+}
+
+// Best final rank across archived seasons (season-archives.js), if loaded.
+function bestArchivedFinish(playerId) {
+  const archives = window.SEASON_ARCHIVES || {};
+  let best = null;
+  for (const [year, a] of Object.entries(archives)) {
+    const row = (a.players || []).find((p) => Number(p.id) === Number(playerId));
+    if (row && (!best || row.rank < best.rank)) best = { rank: row.rank, year: Number(year) };
+  }
+  return best;
+}
+
+function pctText(won, lost) {
+  const n = won + lost;
+  return n ? `${Math.round((won / n) * 100)}%` : "—";
+}
+
+function statTile(label, value, sub = "", extraClass = "") {
+  return `<div class="pc-tile${extraClass ? ` ${extraClass}` : ""}">
+    <div class="pc-tile-value">${value}</div>
+    <div class="pc-tile-label">${label}</div>
+    ${sub ? `<div class="pc-tile-sub">${sub}</div>` : ""}
+  </div>`;
+}
+
 async function loadPlayerProfile() {
   const container = document.getElementById("player-profile");
   if (!container) return;
@@ -4573,9 +4650,13 @@ async function loadPlayerProfile() {
   }
 
   try {
-    const [player, playerMatches] = await Promise.all([
+    const [player, playerMatches, rank] = await Promise.all([
       fetchPlayerById(playerId),
-      fetchMatchesForPlayer(playerId)
+      fetchMatchesForPlayer(playerId),
+      computePlayerStandingRank(playerId).catch((error) => {
+        console.warn("Rank unavailable:", error);
+        return null;
+      })
     ]);
 
     if (!player) {
@@ -4583,47 +4664,71 @@ async function loadPlayerProfile() {
       return;
     }
 
-    const incompleteDelta = computeIncompleteMatchGamesDelta(playerMatches).get(Number(playerId)) || { won: 0, lost: 0 };
-    const gamesWon = Number(player.games_won || 0) + incompleteDelta.won;
-    const gamesLost = Number(player.games_lost || 0) + incompleteDelta.lost;
+    const seasonYear = REGULAR_SEASON.year;
+    const { bySeason, career } = computePlayerSeasonTotals(playerMatches, playerId);
+    const season = bySeason.get(seasonYear) || emptyPlayerTotals();
+    const seasonsPlayed = [...bySeason.keys()].length;
+    const best = bestArchivedFinish(playerId);
+    const seasonLabel = `${seasonYear} Season${regularSeasonCutoffPassed() ? " · Final" : ""}`;
+
+    const ratingDelta = (Number(player.matches_played) || 0) > 0
+      ? roundToTwo(Number(player.dynamic_rating ?? 0) - Number(player.initial_rating ?? 0))
+      : null;
+    const deltaHtml = ratingDelta == null ? ""
+      : `<span class="pc-delta ${ratingDelta > 0 ? "pos" : ratingDelta < 0 ? "neg" : ""}">${ratingDelta > 0 ? "▲" : ratingDelta < 0 ? "▼" : ""} ${Math.abs(ratingDelta).toFixed(2)} since start</span>`;
+
+    const ladderName = player.sex === "Man" ? "Men's Ladder" : player.sex === "Woman" ? "Women's Ladder" : "";
+    const metaBits = [player.area, ladderName].filter(Boolean).map(escapeHtml);
+
+    const rankBlock = rank
+      ? `<div class="pc-rank" title="Overall rank — points, then rating, wins, strength of schedule">
+          <span class="pc-rank-hash">#</span>${rank.overall}
+          <span class="pc-rank-label">of ${rank.overallOf} overall</span>
+          ${rank.ladder ? `<span class="pc-rank-sub">#${rank.ladder} ${escapeHtml(rank.ladderLabel)}</span>` : ""}
+        </div>`
+      : "";
+
+    const miniTotal = season.miniWon + season.miniLost;
+    const seasonTiles = [
+      statTile("Record", `${season.wins}-${season.losses}`, pctText(season.wins, season.losses)),
+      statTile("Ladder Pts", season.points, "incl. drop-in"),
+      statTile("Played", season.played, season.incomplete ? `+${season.incomplete} incomplete` : ""),
+      statTile("Games", `${season.gamesWon}-${season.gamesLost}`, pctText(season.gamesWon, season.gamesLost)),
+      statTile("Mini-Games", miniTotal ? `${season.miniWon}-${season.miniLost}` : "—", miniTotal ? pctText(season.miniWon, season.miniLost) : "drop-in nights")
+    ].join("");
+
+    const careerTiles = [
+      statTile("Seasons", seasonsPlayed || "—"),
+      statTile("Record", `${career.wins}-${career.losses}`, pctText(career.wins, career.losses)),
+      statTile("Ladder Pts", career.points),
+      statTile("Played", career.played),
+      statTile("Best Finish", best ? `#${best.rank}` : "—", best ? String(best.year) : "no final yet")
+    ].join("");
 
     container.innerHTML = `
-      <div class="profile-header">
-        <h2>${escapeHtml(player.name || "Player")}</h2>
-        <p class="small-text">${escapeHtml(player.area || "—")}</p>
-      </div>
+      <div class="pc-card">
+        <div class="pc-head">
+          ${rankBlock}
+          <div class="pc-id">
+            <h2 class="pc-name">${escapeHtml(player.name || "Player")}</h2>
+            <div class="pc-meta">${metaBits.join(" · ") || "—"}</div>
+          </div>
+          <div class="pc-rating">
+            <div class="pc-rating-value">${formatDisplayRating(player.display_rating)}</div>
+            <div class="pc-rating-label">Rating</div>
+            ${deltaHtml}
+          </div>
+        </div>
 
-      <div class="profile-stats">
-        <div class="profile-stat">
-          <div class="profile-stat-label">Rating</div>
-          <div class="profile-stat-value">${formatDisplayRating(player.display_rating)}</div>
+        <div class="pc-section">
+          <div class="pc-section-label">${escapeHtml(seasonLabel)}</div>
+          <div class="pc-grid">${seasonTiles}</div>
         </div>
-        <div class="profile-stat">
-          <div class="profile-stat-label">Ladder Points</div>
-          <div class="profile-stat-value">${player.ladder_points ?? 0}</div>
+
+        <div class="pc-section">
+          <div class="pc-section-label">Career</div>
+          <div class="pc-grid pc-grid-career">${careerTiles}</div>
         </div>
-        <div class="profile-stat">
-          <div class="profile-stat-label">Record</div>
-          <div class="profile-stat-value">${player.wins ?? 0}-${player.losses ?? 0}</div>
-        </div>
-        <div class="profile-stat">
-          <div class="profile-stat-label">Win %</div>
-          <div class="profile-stat-value">${calculateWinPercentage(player.wins, player.losses)}</div>
-        </div>
-        <div class="profile-stat">
-          <div class="profile-stat-label">Games Won</div>
-          <div class="profile-stat-value">${gamesWon}</div>
-        </div>
-        <div class="profile-stat">
-          <div class="profile-stat-label">Games Lost</div>
-          <div class="profile-stat-value">${gamesLost}</div>
-        </div>
-        ${(player.incomplete_matches || 0) > 0 ? `
-        <div class="profile-stat">
-          <div class="profile-stat-label">Incomplete</div>
-          <div class="profile-stat-value" style="color:#64748b">🏳️ ${player.incomplete_matches}</div>
-        </div>
-        ` : ""}
       </div>
 
       <div class="profile-actions">
@@ -4642,173 +4747,6 @@ async function loadPlayerProfile() {
   } catch (error) {
     console.error("Load player profile error:", error);
     container.innerHTML = "<p>Error loading player profile.</p>";
-  }
-}
-
-/* =========================
-   DROP-IN NIGHTS SECTION
-========================= */
-
-async function renderDropInSection() {
-  const section = document.getElementById("dropin-section");
-  if (!section) return;
-
-  const playerId = getPlayerIdFromUrl();
-  if (!playerId) return;
-
-  try {
-    const [player, allMatches, allPlayersRes] = await Promise.all([
-      fetchPlayerById(playerId),
-      fetchMatchesForPlayer(playerId),
-      supabaseClient.from("players").select("id, name")
-    ]);
-    const pMap = {};
-    (allPlayersRes.data || []).forEach(p => { pMap[p.id] = p.name; });
-
-    const totalDropIn = (player.mini_games_won || 0) + (player.mini_games_lost || 0);
-    if (totalDropIn === 0) return;
-
-    const pid = Number(playerId);
-    const miniMatches = allMatches
-      .filter(m => m.match_type === "mini")
-      .sort((a, b) => {
-        const dc = (b.date_played || "").localeCompare(a.date_played || "");
-        return dc !== 0 ? dc : (b.created_at || "").localeCompare(a.created_at || "");
-      });
-
-    const totalWon = player.mini_games_won || 0;
-    const winRate = totalDropIn > 0 ? Math.round(totalWon / totalDropIn * 100) : 0;
-    const dropInPts = player.mini_points || 0;
-
-    const byDate = {};
-    for (const match of miniMatches) {
-      const date = match.date_played;
-      if (!byDate[date]) byDate[date] = { won: 0, lost: 0 };
-      const onTeam1 = [match.team1_player1_id, match.team1_player2_id].includes(pid);
-      const gWon = onTeam1 ? (match.mini_games_won_p1 || 0) : (match.mini_games_won_p3 || 0);
-      const total = (match.mini_games_won_p1 || 0) + (match.mini_games_won_p3 || 0);
-      byDate[date].won += gWon;
-      byDate[date].lost += total - gWon;
-    }
-
-    let bestDate = null;
-    for (const [date, rec] of Object.entries(byDate)) {
-      if (!bestDate || rec.won > byDate[bestDate].won) bestDate = date;
-    }
-
-    const shortDate = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-
-    const bestNightHtml = bestDate
-      ? `<p class="dropin-best-night">Best night: ${escapeHtml(shortDate(bestDate))} — ${byDate[bestDate].won}W ${byDate[bestDate].lost}L</p>`
-      : "";
-
-    const makeRow = (match, hidden) => {
-      let gWon, pts;
-      if (match.team1_player1_id === pid) {
-        gWon = match.mini_games_won_p1 || 0;
-        pts  = match.ladder_points_p1  || 0;
-      } else if (match.team1_player2_id === pid) {
-        gWon = match.mini_games_won_p1 || 0;
-        pts  = match.ladder_points_p2  || 0;
-      } else if (match.team2_player1_id === pid) {
-        gWon = match.mini_games_won_p3 || 0;
-        pts  = match.ladder_points_p3  || 0;
-      } else {
-        gWon = match.mini_games_won_p3 || 0;
-        pts  = match.ladder_points_p4  || 0;
-      }
-      const total = (match.mini_games_won_p1 || 0) + (match.mini_games_won_p3 || 0);
-      const gLost = total - gWon;
-      const outcome = gWon > gLost ? "Won" : gWon < gLost ? "Lost" : "Tied";
-      const ptsText = pts >= 0 ? `+${pts} pts` : `${pts} pts`;
-
-      // Context: partner and opponents
-      const onTeam1 = match.team1_player1_id === pid || match.team1_player2_id === pid;
-      const myTeamIds  = onTeam1
-        ? [match.team1_player1_id, match.team1_player2_id]
-        : [match.team2_player1_id, match.team2_player2_id];
-      const oppTeamIds = onTeam1
-        ? [match.team2_player1_id, match.team2_player2_id]
-        : [match.team1_player1_id, match.team1_player2_id];
-
-      const matchObjs = [match.team1_player1_id, match.team1_player2_id,
-                         match.team2_player1_id, match.team2_player2_id]
-        .filter(id => id && pMap[id])
-        .map(id => ({ id, name: pMap[id] }));
-      const nmMap = disambiguateNames(matchObjs);
-      const dn = id => {
-        if (!id || !pMap[id]) return null;
-        const full = pMap[id], d = nmMap[id] || full;
-        return d !== full ? d : full.split(" ")[0];
-      };
-
-      const partnerId = myTeamIds.filter(id => id && id !== pid)[0] || null;
-      const oppIds    = oppTeamIds.filter(Boolean);
-      const ctxParts  = [];
-      if (partnerId && dn(partnerId)) ctxParts.push(`With: ${escapeHtml(dn(partnerId))}`);
-      if (oppIds.length) {
-        const oppNames = oppIds.map(id => dn(id)).filter(Boolean).map(escapeHtml);
-        if (oppNames.length) ctxParts.push(`vs ${oppNames.join(" / ")}`);
-      }
-      const ctxHtml = ctxParts.map(p => `<span class="dropin-ctx">${p}</span>`).join("");
-
-      const hiddenAttr = hidden ? ' class="dropin-history-row dropin-hidden-row" style="display:none"' : ' class="dropin-history-row"';
-      return `<div${hiddenAttr}>
-          <span class="dropin-date">${escapeHtml(shortDate(match.date_played))}</span>
-          <span class="dropin-dot"></span>
-          <div class="dropin-main">
-            <span class="dropin-result">${outcome} ${gWon}-${gLost}</span>
-            ${ctxHtml}
-          </div>
-          <span class="dropin-pts">${escapeHtml(ptsText)}</span>
-        </div>`;
-    };
-
-    const LIMIT = 10;
-    const shownRows = miniMatches.slice(0, LIMIT).map(m => makeRow(m, false)).join("");
-    const hiddenRows = miniMatches.length > LIMIT
-      ? miniMatches.slice(LIMIT).map(m => makeRow(m, true)).join("")
-      : "";
-    const showAllBtn = miniMatches.length > LIMIT
-      ? `<span class="dropin-show-all" id="dropin-show-all-btn">Show all ${miniMatches.length} games ▾</span>`
-      : "";
-
-    section.innerHTML = `
-      <h2>🎾 Drop-In Nights</h2>
-      <div class="dropin-stats-grid">
-        <div class="profile-stat">
-          <div class="profile-stat-label">Games Played</div>
-          <div class="profile-stat-value">${totalDropIn}</div>
-        </div>
-        <div class="profile-stat">
-          <div class="profile-stat-label">Games Won</div>
-          <div class="profile-stat-value">${totalWon}</div>
-        </div>
-        <div class="profile-stat">
-          <div class="profile-stat-label">Win Rate</div>
-          <div class="profile-stat-value">${winRate}%</div>
-        </div>
-        <div class="profile-stat">
-          <div class="profile-stat-label">Drop-In Pts</div>
-          <div class="profile-stat-value">${dropInPts}</div>
-        </div>
-      </div>
-      ${bestNightHtml}
-      <div class="dropin-history">
-        ${shownRows}
-        ${hiddenRows}
-        ${showAllBtn}
-      </div>
-    `;
-
-    section.style.display = "";
-
-    document.getElementById("dropin-show-all-btn")?.addEventListener("click", () => {
-      section.querySelectorAll(".dropin-hidden-row").forEach(r => r.style.display = "");
-      document.getElementById("dropin-show-all-btn").style.display = "none";
-    });
-  } catch (err) {
-    console.error("Drop-in section error:", err);
   }
 }
 
@@ -5271,6 +5209,119 @@ async function loadGauntlet() {
   }
 }
 
+// ── Player profile: match history table ────────────────────────────────────
+// Singles, doubles and incomplete matches only, grouped by season (newest
+// open, older seasons collapsed). Drop-in mini-games aren't listed — they're
+// summarized by the Mini-Games tile above. Click a row for details/actions.
+
+function playerMatchRowHtml(match, playerId, playerMap, sexMap) {
+  const pos = playerSlotInMatch(match, playerId);
+  if (!pos) return "";
+  const display = buildMatchDisplay(match, playerMap);
+  const nm = (id) => display.nameMap[id] || playerMap[id] || "?";
+  const link = (id) => `<a href="player.html?id=${id}" class="player-link pmh-plink">${escapeHtml(nm(id))}</a>`;
+  const myTeam = pos.team === 1 ? [match.team1_player1_id, match.team1_player2_id] : [match.team2_player1_id, match.team2_player2_id];
+  const oppTeam = pos.team === 1 ? [match.team2_player1_id, match.team2_player2_id] : [match.team1_player1_id, match.team1_player2_id];
+  const partnerId = myTeam.filter((id) => id && Number(id) !== Number(playerId))[0] || null;
+  const oppIds = oppTeam.filter(Boolean);
+  const isRetired = match.match_type === "retired";
+  const format = isRetired ? (match.team1_player2_id ? "Doubles" : "Singles") : (match.match_type || "Match");
+  const typeClass = format === "Doubles" ? "doubles" : "singles";
+
+  const sets = parseScoreSets(match.score_text);
+  const score = match.score_text
+    ? (sets.length ? winnerFirstScore(match.score_text, pos.team) : match.score_text)
+    : "—";
+  const pts = match[`ladder_points_p${pos.slot}`] ?? (isRetired ? 5 : null);
+
+  let result;
+  if (isRetired) result = `<span class="pmh-result inc" title="Incomplete — started but not finished">Inc</span>`;
+  else if (match.winner_team === pos.team) result = `<span class="pmh-result win">W</span>`;
+  else if (match.winner_team) result = `<span class="pmh-result loss">L</span>`;
+  else result = `<span class="pmh-result">—</span>`;
+
+  const fmtDate = (d) => d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "—";
+
+  // Expand panel: the same details and actions as the Match History page.
+  let detail;
+  if (isRetired) {
+    const ids = [match.team1_player1_id, match.team1_player2_id, match.team2_player1_id, match.team2_player2_id].filter(Boolean);
+    const partRows = ids.map((id) => {
+      const p = match[`ladder_points_p${[match.team1_player1_id, match.team1_player2_id, match.team2_player1_id, match.team2_player2_id].indexOf(id) + 1}`] ?? 5;
+      const nameHtml = Number(id) === Number(playerId) ? escapeHtml(nm(id)) : link(id);
+      return `<div class="match-extra-row"><span class="match-extra-name">${nameHtml}</span><span class="match-extra-stat">Points: +${p}</span><span class="match-extra-combined">+${p} pts</span></div>`;
+    }).join("");
+    const retiredJson = escapeHtml(JSON.stringify({
+      id: match.id, team1_player1_id: match.team1_player1_id, team1_player2_id: match.team1_player2_id,
+      team2_player1_id: match.team2_player1_id, team2_player2_id: match.team2_player2_id,
+      submitted_by_name: match.submitted_by_name, match_notes: match.match_notes,
+    }));
+    detail = `
+      <div class="expand-detail-players"><strong>Players:</strong> ${escapeHtml(display.playersText)}</div>
+      <div class="expand-detail-score"><strong>Score at stoppage:</strong> ${escapeHtml(score)}</div>
+      ${match.match_notes ? `<div class="expand-detail-meta"><strong>Notes:</strong> ${escapeHtml(match.match_notes)}</div>` : ""}
+      <div class="match-extras">${partRows}</div>
+      <div class="history-card-actions history-card-actions-full">
+        <button type="button" class="btn-complete-match history-complete-btn" data-match-id="${match.id}" data-retired-match="${retiredJson}">✅ Complete Match</button>
+        ${!match.photo_url ? `<button type="button" class="btn-add-photo history-add-photo-btn" data-match-id="${match.id}">📷 Add Photo</button>` : ""}
+      </div>`;
+  } else {
+    const wt = match.winner_team;
+    const cardData = JSON.stringify({
+      type: match.match_type || "Match",
+      winner: (wt === 1 ? display.team1Text : display.team2Text) || "—",
+      loser: (wt === 1 ? display.team2Text : display.team1Text) || "—",
+      score: winnerFirstScore(match.score_text || "", wt),
+      date: safeDateText(match.date_played),
+      notes: match.match_notes || "",
+      winnerTeam: wt,
+      t1Avg: match.team1_avg_rating,
+      t2Avg: match.team2_avg_rating,
+      winnerPts: wt === 1 ? match.ladder_points_p1 : match.ladder_points_p3,
+      loserPts: wt === 1 ? match.ladder_points_p3 : match.ladder_points_p1,
+      winnerRc: wt === 1 ? match.rating_change_p1 : match.rating_change_p3,
+      loserRc: wt === 1 ? match.rating_change_p3 : match.rating_change_p1,
+    });
+    detail = `
+      ${buildOddsLine(match, display)}
+      ${match.match_notes ? `<div class="expand-detail-meta"><strong>Notes:</strong> ${escapeHtml(match.match_notes)}</div>` : ""}
+      ${renderMatchExtras(match, playerMap, sexMap, playerId)}
+      <div class="history-card-actions history-card-actions-full">
+        <button type="button" class="btn-share-match history-share-btn" data-match="${escapeHtml(cardData)}">⬆ Share</button>
+        ${!match.photo_url ? `<button type="button" class="btn-add-photo history-add-photo-btn" data-match-id="${match.id}">📷 Add Photo</button>` : ""}
+      </div>`;
+  }
+
+  return `<div class="pmh-match">
+    <div class="pmh-row" data-match-id="${match.id}" tabindex="0" role="button" aria-expanded="false">
+      <div class="pmh-date" data-type=" · ${escapeHtml(format)}">${escapeHtml(fmtDate(match.date_played))}</div>
+      <div class="pmh-type"><span class="match-badge ${typeClass}">${escapeHtml(format)}</span></div>
+      <div class="pmh-opp">
+        <div class="pmh-opp-names">vs ${oppIds.map(link).join(" / ") || "—"}</div>
+        ${partnerId ? `<div class="pmh-partner">w/ ${link(partnerId)}</div>` : ""}
+      </div>
+      <div class="pmh-score">${escapeHtml(score)}</div>
+      <div class="pmh-res">${result}</div>
+      <div class="pmh-pts">${pts == null ? "—" : `+${pts}`}</div>
+    </div>
+    <div class="pmh-expand" data-expand-for="${match.id}" hidden>
+      <div class="history-expand-inner history-list-card">
+        ${match.photo_url ? `<img class="card-photo" src="${escapeHtml(match.photo_url)}" alt="Match photo" data-photo-url="${escapeHtml(match.photo_url)}">` : ""}
+        <div class="expand-detail-meta"><strong>Date:</strong> ${escapeHtml(safeDateText(match.date_played))}${match.submitted_by_name ? ` • <strong>Submitted by:</strong> ${escapeHtml(match.submitted_by_name)}` : ""}</div>
+        ${detail}
+      </div>
+    </div>
+  </div>`;
+}
+
+function togglePlayerMatchRow(container, row) {
+  const panel = container.querySelector(`.pmh-expand[data-expand-for="${row.dataset.matchId}"]`);
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  row.classList.toggle("row-expanded", !panel.hidden);
+  row.setAttribute("aria-expanded", String(!panel.hidden));
+}
+
 async function loadPlayerMatchHistory() {
   const container = document.getElementById("player-match-history");
   if (!container) return;
@@ -5284,192 +5335,62 @@ async function loadPlayerMatchHistory() {
   container.innerHTML = "<p>Loading player match history...</p>";
 
   try {
-    const matches = await fetchMatchesForPlayer(playerId);
+    const allMatches = await fetchMatchesForPlayer(playerId);
+    // Mini-games stay in the database; they're just not listed here.
+    const matches = allMatches.filter((m) => m.match_type !== "mini");
     const [playerMap, sexMap] = await Promise.all([
       fetchPlayerNamesForMatches(matches),
       fetchPlayerSexMap(matches)
     ]);
 
     if (!matches.length) {
-      container.innerHTML = "<p>No matches found for this player.</p>";
+      container.innerHTML = "<p>No singles or doubles matches yet.</p>";
       return;
     }
 
-    const reversed = [...matches].sort(sortByDateDesc);
+    const bySeason = new Map();
+    [...matches].sort(sortByDateDesc).forEach((m) => {
+      const y = matchSeasonYear(m) || 0;
+      if (!bySeason.has(y)) bySeason.set(y, []);
+      bySeason.get(y).push(m);
+    });
+    const years = [...bySeason.keys()].sort((a, b) => b - a);
+    const totals = computePlayerSeasonTotals(matches, playerId).bySeason;
 
-    container.innerHTML = reversed.map((match) => {
-      const display = buildMatchDisplay(match, playerMap);
-      const _wt = match.winner_team;
-      const _winnerText = _wt === 1 ? display.team1Text : display.team2Text;
-      const _loserText  = _wt === 1 ? display.team2Text : display.team1Text;
-      const playerMatchCardData = JSON.stringify({
-        type: match.match_type || "Match",
-        winner: _winnerText || "—",
-        loser:  _loserText  || "—",
-        score: winnerFirstScore(match.score_text || "", match.winner_team),
-        date: safeDateText(match.date_played),
-        notes: match.match_notes || "",
-        winnerTeam: _wt,
-        t1Avg: match.team1_avg_rating,
-        t2Avg: match.team2_avg_rating,
-        winnerPts: _wt === 1 ? match.ladder_points_p1 : match.ladder_points_p3,
-        loserPts:  _wt === 1 ? match.ladder_points_p3 : match.ladder_points_p1,
-        winnerRc:  _wt === 1 ? match.rating_change_p1 : match.rating_change_p3,
-        loserRc:   _wt === 1 ? match.rating_change_p3 : match.rating_change_p1,
-      });
+    const header = `<div class="pmh-header" aria-hidden="true">
+      <div class="pmh-date">Date</div><div class="pmh-type">Type</div><div class="pmh-opp">Opponent</div>
+      <div class="pmh-score">Score</div><div class="pmh-res">Result</div><div class="pmh-pts">Pts</div>
+    </div>`;
 
-      // Retired / incomplete card (player profile view)
-      if (match.match_type === "retired") {
-        const allRetiredIds2 = [match.team1_player1_id, match.team1_player2_id, match.team2_player1_id, match.team2_player2_id].filter(Boolean);
-        const retiredObjs2 = allRetiredIds2.map(id => ({ id, name: playerMap[id] })).filter(p => p.name);
-        const retiredNm2 = disambiguateNames(retiredObjs2);
-        const rName2 = id => id ? (retiredNm2[id] || playerMap[id] || "?") : null;
-        const t1Str2 = [match.team1_player1_id, match.team1_player2_id].filter(Boolean).map(rName2).filter(Boolean).join(" / ");
-        const t2Str2 = [match.team2_player1_id, match.team2_player2_id].filter(Boolean).map(rName2).filter(Boolean).join(" / ");
-        const leaderTeam2 = leadingTeamForIncompleteMatch(match.score_text);
-        const leaderStr2 = leaderTeam2 === 1 ? t1Str2 : t2Str2;
-        const trailerStr2 = leaderTeam2 === 1 ? t2Str2 : t1Str2;
-        const stoppageScore2 = match.score_text && parseScoreSets(match.score_text).length
-          ? winnerFirstScore(match.score_text, leaderTeam2)
-          : (match.score_text || "Incomplete");
-        const matchFmt2 = match.team1_player2_id ? "Doubles" : "Singles";
-        const ptsByPlayer2 = {
-          [match.team1_player1_id]: match.ladder_points_p1 ?? 5,
-          [match.team1_player2_id]: match.ladder_points_p2 ?? 5,
-          [match.team2_player1_id]: match.ladder_points_p3 ?? 5,
-          [match.team2_player2_id]: match.ladder_points_p4 ?? 5,
-        };
-        const partRows2 = allRetiredIds2.map(id => {
-          const dn = escapeHtml(retiredNm2[id] || playerMap[id] || "?");
-          const pts = ptsByPlayer2[id] ?? 5;
-          const isSelf = Number(id) === Number(playerId);
-          const nameHtml = isSelf ? dn : `<a href="player.html?id=${id}" class="player-link">${dn}</a>`;
-          return `<div class="match-extra-row">
-            <span class="match-extra-name">${nameHtml}</span>
-            <span class="match-extra-stat">Points: +${pts}</span>
-            <span class="match-extra-combined">+${pts} pts</span>
-          </div>`;
-        }).join("");
-        const retiredCardJson2 = escapeHtml(JSON.stringify({
-          id: match.id, team1_player1_id: match.team1_player1_id, team1_player2_id: match.team1_player2_id,
-          team2_player1_id: match.team2_player1_id, team2_player2_id: match.team2_player2_id,
-          submitted_by_name: match.submitted_by_name, match_notes: match.match_notes,
-        }));
-        return `
-          <div class="history-item fade-in-card premium-match-card retired-match" data-match-id="${match.id}">
-            <div class="card-badge-row">
-              <span class="match-type-chip retired-chip">🏳️ Incomplete</span>
-              <div class="card-badge-right">
-                <span class="match-badge retired-badge">${escapeHtml(matchFmt2)}</span>
-              </div>
-            </div>
-            <div class="card-photo-date-row">
-              ${match.photo_url ? `<img class="card-photo" src="${escapeHtml(match.photo_url)}" alt="Match photo" data-photo-url="${escapeHtml(match.photo_url)}">` : ""}
-              <div class="card-date-info">
-                <div class="history-meta"><strong>Date:</strong> ${escapeHtml(safeDateText(match.date_played))}</div>
-              </div>
-            </div>
-            <div class="history-matchup"><strong>Players:</strong> ${escapeHtml(leaderStr2)} vs ${escapeHtml(trailerStr2)}</div>
-            <div class="history-score"><strong>Score at stoppage:</strong> ${escapeHtml(stoppageScore2)}</div>
-            ${match.match_notes ? `<div class="history-meta"><strong>Notes:</strong> ${escapeHtml(match.match_notes)}</div>` : ""}
-            <div class="match-extras">${partRows2}</div>
-            <div class="history-card-actions history-card-actions-full">
-              <button type="button" class="btn-complete-match history-complete-btn" data-match-id="${match.id}" data-retired-match="${retiredCardJson2}">✅ Complete Match</button>
-              ${!match.photo_url ? `<button type="button" class="btn-add-photo history-add-photo-btn" data-match-id="${match.id}">📷 Add Photo</button>` : ""}
-            </div>
-          </div>
-        `;
-      }
-
-      // Mini-game card
-      if (match.match_type === "mini") {
-        const pid = Number(playerId);
-        const onTeam1 = match.team1_player1_id === pid;
-        const myPts   = onTeam1 ? (match.ladder_points_p1 ?? 0) : (match.ladder_points_p3 ?? 0);
-        const oppPts  = onTeam1 ? (match.ladder_points_p3 ?? 0) : (match.ladder_points_p1 ?? 0);
-        const miniResult = myPts > oppPts ? "Win" : myPts < oppPts ? "Loss" : "Tie";
-        const miniClass  = myPts > oppPts ? "win" : myPts < oppPts ? "loss" : "";
-        return `
-          <div class="history-item fade-in-card premium-match-card mini-match" data-match-id="${match.id}">
-            <div class="card-badge-row">
-              <span class="match-type-chip">🎾 Drop-In</span>
-              <div class="card-badge-right">
-                <span class="winner-pill ${miniClass}">${miniResult}</span>
-              </div>
-            </div>
-            <div class="card-photo-date-row">
-              ${match.photo_url ? `<img class="card-photo" src="${escapeHtml(match.photo_url)}" alt="Match photo" data-photo-url="${escapeHtml(match.photo_url)}">` : ""}
-              <div class="card-date-info">
-                <div class="history-meta"><strong>Date:</strong> ${escapeHtml(safeDateText(match.date_played))}</div>
-              </div>
-            </div>
-            <div class="history-matchup"><strong>Players:</strong> ${escapeHtml(display.playersText)}</div>
-            <div class="history-score"><strong>Score:</strong> ${escapeHtml((match.winner_team ? winnerFirstScore(match.score_text || "", match.winner_team) : match.score_text) || "—")} (games)</div>
-            ${match.match_notes ? `<div class="history-meta"><strong>Notes:</strong> ${escapeHtml(match.match_notes)}</div>` : ""}
-            <div class="match-bottom-section">
-              ${renderMiniMatchExtras(match, playerMap, playerId)}
-            </div>
-            <div class="history-card-actions">
-              <button type="button" class="btn-share-match history-share-btn" data-match="${escapeHtml(playerMatchCardData)}">⬆ Share</button>
-              ${!match.photo_url ? `<button type="button" class="btn-add-photo history-add-photo-btn" data-match-id="${match.id}">📷 Add Photo</button>` : ""}
-            </div>
-          </div>
-        `;
-      }
-
-      const perspective = getPlayerMatchPerspective(match, playerId, sexMap);
-      const resultClass = perspective?.won ? "win" : "loss";
-      const resultText = perspective?.won ? "Win" : "Loss";
-      const upset = isMatchUpset(match);
-
-      return `
-        <div class="history-item fade-in-card premium-match-card${upset ? " upset-match" : ""}" data-match-id="${match.id}">
-          <div class="card-badge-row">
-            <span class="match-type-chip">${escapeHtml(match.match_type || "Match")}</span>
-            <div class="card-badge-right">
-              ${upset ? '<span class="match-badge upset-badge">⚡ Upset</span>' : ""}
-              <span class="winner-pill ${resultClass}">${resultText}</span>
-            </div>
-          </div>
-
-          <div class="card-photo-date-row">
-            ${match.photo_url ? `<img class="card-photo" src="${escapeHtml(match.photo_url)}" alt="Match photo" data-photo-url="${escapeHtml(match.photo_url)}">` : ""}
-            <div class="card-date-info">
-              <div class="history-meta"><strong>Date:</strong> ${escapeHtml(safeDateText(match.date_played))}</div>
-            </div>
-          </div>
-
-          <div class="history-matchup">
-            <strong>Players:</strong> ${escapeHtml(display.playersText)}
-          </div>
-
-          ${buildOddsLine(match, display)}
-
-          <div class="history-score">
-            <strong>Score:</strong> ${escapeHtml(winnerFirstScore(match.score_text || "", match.winner_team))}
-          </div>
-
-          ${match.match_notes ? `
-            <div class="history-meta">
-              <strong>Notes:</strong> ${escapeHtml(match.match_notes)}
-            </div>
-          ` : ""}
-
-          <div class="match-bottom-section">
-            ${renderMatchExtras(match, playerMap, sexMap, playerId)}
-          </div>
-
-          <div class="history-card-actions">
-            <button type="button" class="btn-share-match history-share-btn" data-match="${escapeHtml(playerMatchCardData)}">⬆ Share</button>
-            ${!match.photo_url ? `<button type="button" class="btn-add-photo history-add-photo-btn" data-match-id="${match.id}">📷 Add Photo</button>` : ""}
-          </div>
-        </div>
-      `;
+    container.innerHTML = years.map((y, i) => {
+      const list = bySeason.get(y);
+      const t = totals.get(y) || emptyPlayerTotals();
+      const summary = [
+        `${t.played} match${t.played === 1 ? "" : "es"}`,
+        `${t.wins}-${t.losses}`,
+        t.incomplete ? `${t.incomplete} incomplete` : ""
+      ].filter(Boolean).join(" · ");
+      return `<details class="pmh-season"${i === 0 ? " open" : ""}>
+        <summary><span class="pmh-season-name">${y ? `${y} Season` : "Undated"}</span><span class="pmh-season-sum">${escapeHtml(summary)}</span></summary>
+        <div class="pmh-list">${header}${list.map((m) => playerMatchRowHtml(m, playerId, playerMap, sexMap)).join("")}</div>
+      </details>`;
     }).join("");
 
     if (!container.dataset.shareListenerAttached) {
       container.dataset.shareListenerAttached = "1";
+      container.addEventListener("keydown", (e) => {
+        const row = e.target.closest(".pmh-row");
+        if (row && e.target === row && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          togglePlayerMatchRow(container, row);
+        }
+      });
       container.addEventListener("click", (e) => {
+        const row = e.target.closest(".pmh-row");
+        if (row && !e.target.closest("button, a")) {
+          togglePlayerMatchRow(container, row);
+          return;
+        }
         const shareBtn = e.target.closest(".history-share-btn");
         if (shareBtn) {
           try { shareMatchResult(JSON.parse(shareBtn.getAttribute("data-match") || "{}"), shareBtn); } catch (_) {}
@@ -5486,14 +5407,11 @@ async function loadPlayerMatchHistory() {
         if (addBtn) {
           const mid = addBtn.dataset.matchId;
           showPhotoUploadModal(mid, (url) => {
-            const card = container.querySelector(`[data-match-id="${mid}"]`);
-            if (!card) return;
-            const photoDateRow = card.querySelector(".card-photo-date-row");
-            if (photoDateRow) {
+            const inner = container.querySelector(`.pmh-expand[data-expand-for="${mid}"] .history-expand-inner`);
+            if (inner) {
               const img = document.createElement("img");
-              img.className = "card-photo";
-              img.src = url; img.alt = "Match photo"; img.dataset.photoUrl = url;
-              photoDateRow.prepend(img);
+              img.className = "card-photo"; img.src = url; img.alt = "Match photo"; img.dataset.photoUrl = url;
+              inner.prepend(img);
             }
             addBtn.remove();
           });
@@ -7117,19 +7035,36 @@ window.captureTournamentSnapshot = captureTournamentSnapshot;
 window.generateTournamentDraw = generateTournamentDraw;
 
 /* =========================
-   SEASON ARCHIVE — final standings
-   (season-2026.html)
+   SEASON ARCHIVES — final standings
+   (final-standings.html)
 
-   The frozen record lives in season-2026-standings.js, a file in the repo —
-   nothing on the site writes to it. Before it's captured the page says the
-   standings are on their way. season-2026.html?capture=1 shows the capture
-   tool, which only works once the Oct 31 cutoff has passed.
+   The frozen records live in season-archives.js, one entry per closed season,
+   keyed by year. Nothing on the site writes to it. final-standings.html?capture=1
+   shows the capture tool, which only works once the current season's cutoff
+   (REGULAR_SEASON) has passed and refuses a season that's already archived.
 ========================= */
 
-const SEASON_ARCHIVE_STATE = { filter: "All" };
+const SEASON_ARCHIVE_STATE = { filter: "All", season: null };
 
-function seasonArchive() {
-  return window.SEASON_ARCHIVE || { players: [] };
+function seasonArchives() {
+  return window.SEASON_ARCHIVES || {};
+}
+
+// Archived seasons, newest first.
+function archivedSeasonYears() {
+  return Object.keys(seasonArchives())
+    .map(Number)
+    .filter((y) => Number.isFinite(y) && (seasonArchives()[y]?.players || []).length)
+    .sort((a, b) => b - a);
+}
+
+function seasonArchiveFor(year) {
+  return seasonArchives()[year] || null;
+}
+
+function formatArchiveDate(isoDate, opts = { month: "long", day: "numeric", year: "numeric" }) {
+  const d = new Date(`${isoDate}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? String(isoDate || "") : d.toLocaleDateString("en-US", opts);
 }
 
 // Same numbers and order as the Rankings page's default view: games include
@@ -7177,44 +7112,68 @@ async function buildSeasonArchiveRows() {
   return sortPlayersForStandings(rows).map((row, idx) => ({ rank: idx + 1, ...row }));
 }
 
-// Serializes the standings as the whole of season-2026-standings.js.
-async function captureSeasonArchive() {
-  if (!regularSeasonCutoffPassed()) {
-    throw new Error("The regular season hasn't closed yet — capture on or after Nov 1.");
-  }
-  const rows = await buildSeasonArchiveRows();
-  const capturedAt = new Date().toISOString();
-  const body = rows.map((row) => `    ${JSON.stringify(row)}`).join(",\n");
-  const file = `/* =============================================================================
-   SEASON ${REGULAR_SEASON.year} FINAL STANDINGS — permanent archive
+// Serializes every archived season plus the newly captured one as the whole of
+// season-archives.js. Existing seasons are re-emitted unchanged.
+function serializeSeasonArchives(archives) {
+  const years = Object.keys(archives).map(Number).sort((a, b) => a - b);
+  const entries = years.map((y) => {
+    const a = archives[y];
+    const rows = (a.players || []).map((row) => `      ${JSON.stringify(row)}`).join(",\n");
+    return `  "${y}": {
+    season: ${y},
+    asOf: ${JSON.stringify(a.asOf)},
+    capturedAt: ${JSON.stringify(a.capturedAt)},
+    players: [
+${rows}
+    ]
+  }`;
+  });
+  return `/* =============================================================================
+   SEASON ARCHIVES — frozen final regular-season standings, keyed by season
    -----------------------------------------------------------------------------
-   Regular-season standings frozen at the ${REGULAR_SEASON.lastDay} cutoff, captured
-   ${capturedAt}. This is the historical record shown on ${REGULAR_SEASON.archivePage}.
-   Do not hand-edit or re-capture. Ratings here are exactly as they stood at
-   the cutoff; Season ${REGULAR_SEASON.year + 1} adjustments happen elsewhere.
+   One entry per closed season. Each is the permanent record shown on
+   final-standings.html and is never edited or re-captured.
+
+   Archiving a new season is a data step, not a code change: after that
+   season's cutoff (REGULAR_SEASON in app.js), open
+   final-standings.html?capture=1 and click "Capture final standings". It
+   produces a complete replacement for this file — every season already here,
+   unchanged, plus the new one. Paste it over this file, bump the ?v= on its
+   script tags, and commit.
    ========================================================================== */
 
-window.SEASON_ARCHIVE = {
-  season: ${REGULAR_SEASON.year},
-  asOf: ${JSON.stringify(REGULAR_SEASON.lastDay)},
-  capturedAt: ${JSON.stringify(capturedAt)},
-  players: [
-${body}
-  ]
+window.SEASON_ARCHIVES = {
+${entries.join(",\n")}
 };
 `;
+}
+
+async function captureSeasonArchive() {
+  const year = REGULAR_SEASON.year;
+  if (!regularSeasonCutoffPassed()) {
+    throw new Error(`The ${year} regular season hasn't closed yet — capture after its cutoff.`);
+  }
+  if (seasonArchiveFor(year)) {
+    throw new Error(`${year} is already archived. Archived seasons are permanent and aren't re-captured.`);
+  }
+  const rows = await buildSeasonArchiveRows();
+  const archives = {
+    ...seasonArchives(),
+    [year]: { season: year, asOf: REGULAR_SEASON.lastDay, capturedAt: new Date().toISOString(), players: rows }
+  };
+  const file = serializeSeasonArchives(archives);
   try {
     await navigator.clipboard.writeText(file);
   } catch (error) {
     console.warn("Clipboard copy blocked — copy the file contents by hand.", error);
   }
-  return { count: rows.length, file };
+  return { count: rows.length, season: year, file };
 }
 
 function renderSeasonArchiveTable() {
   const body = document.getElementById("season-archive-body");
   if (!body) return;
-  const archive = seasonArchive();
+  const archive = seasonArchiveFor(SEASON_ARCHIVE_STATE.season) || { players: [] };
   const players = (archive.players || []).filter((p) => {
     if (SEASON_ARCHIVE_STATE.filter === "All") return true;
     const sex = String(p.sex || "").toLowerCase();
@@ -7242,13 +7201,17 @@ function setupSeasonArchiveCaptureTool() {
   const host = document.getElementById("season-archive-capture");
   if (!host || new URLSearchParams(location.search).get("capture") !== "1") return;
 
-  const open = regularSeasonCutoffPassed();
+  const year = REGULAR_SEASON.year;
+  const already = !!seasonArchiveFor(year);
+  const open = regularSeasonCutoffPassed() && !already;
   host.hidden = false;
   host.innerHTML = `
-    <h3>Capture tool</h3>
-    <p class="small-text">${open
-      ? "Captures the current standings as the permanent Season 2026 record and copies a complete <code>season-2026-standings.js</code> to your clipboard. Replace that file with it and commit."
-      : "Available from midnight Nov 1 (Eastern), once the regular season has closed."}</p>
+    <h3>Capture tool — Season ${year}</h3>
+    <p class="small-text">${already
+      ? `Season ${year} is already archived. To archive the next season, update <code>REGULAR_SEASON</code> in app.js for it first.`
+      : open
+        ? `Captures the current standings as the permanent Season ${year} record and copies a complete <code>season-archives.js</code> (every archived season plus ${year}) to your clipboard. Replace that file with it and commit.`
+        : `Available once the ${year} regular season closes (${escapeHtml(formatArchiveDate(REGULAR_SEASON.lastDay))}).`}</p>
     <button type="button" id="capture-archive-btn"${open ? "" : " disabled"}>Capture final standings</button>
     <p class="small-text" id="capture-archive-status"></p>
     <textarea id="capture-archive-output" rows="10" readonly hidden></textarea>`;
@@ -7261,7 +7224,7 @@ function setupSeasonArchiveCaptureTool() {
       const result = await captureSeasonArchive();
       output.hidden = false;
       output.value = result.file;
-      status.textContent = `Captured ${result.count} players. Copied to your clipboard (also shown below).`;
+      status.textContent = `Captured ${result.count} players for ${result.season}. Copied to your clipboard (also shown below).`;
     } catch (error) {
       console.error("Season archive capture failed:", error);
       status.textContent = error.message || "Capture failed — see the browser console.";
@@ -7269,30 +7232,74 @@ function setupSeasonArchiveCaptureTool() {
   });
 }
 
-async function loadSeasonArchivePage() {
-  const archive = seasonArchive();
-  const captured = Array.isArray(archive.players) && archive.players.length > 0;
+function renderSeasonArchiveHeading() {
+  const year = SEASON_ARCHIVE_STATE.season;
+  const archive = seasonArchiveFor(year);
+  const title = document.getElementById("season-archive-title");
+  const sub = document.getElementById("season-archive-subtitle");
   const note = document.getElementById("season-archive-note");
-  const tableSection = document.getElementById("season-archive-standings");
 
-  if (note) {
-    if (captured) {
-      const when = archive.capturedAt ? new Date(archive.capturedAt) : null;
-      const whenText = when && !Number.isNaN(when.getTime())
-        ? ` Captured ${when.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}.`
-        : "";
+  if (archive) {
+    const asOf = formatArchiveDate(archive.asOf);
+    if (title) title.textContent = `Final ${year} Season Standings`;
+    if (sub) sub.innerHTML = `Regular season · final as of ${escapeHtml(asOf)}. End-of-season <a href="tournament.html">tournaments</a> are separate and don't change these standings.`;
+    document.title = `Final ${year} Season Standings | Restoration Tennis Ladder`;
+    const when = archive.capturedAt ? new Date(archive.capturedAt) : null;
+    const whenText = when && !Number.isNaN(when.getTime())
+      ? ` Captured ${when.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}.`
+      : "";
+    if (note) {
       note.className = "tournament-note tournament-note-locked";
-      note.innerHTML = `<strong>Frozen October 31, 2026.</strong> Final regular-season standings at the season cutoff — the permanent record. They don't change.${escapeHtml(whenText)}`;
-    } else {
-      note.className = "tournament-note tournament-note-provisional";
-      note.innerHTML = regularSeasonCutoffPassed()
-        ? `<strong>Coming soon.</strong> The regular season closed October 31. The final standings will be posted here shortly — in the meantime, the <a href="ladder.html">Rankings</a> page shows them.`
-        : `<strong>Season in progress.</strong> The regular season runs through October 31. Final standings will be frozen here after the cutoff — see the live <a href="ladder.html">Rankings</a> until then.`;
+      note.innerHTML = `<strong>Frozen ${escapeHtml(asOf)}.</strong> Final regular-season standings at the season cutoff — the permanent record. They don't change.${escapeHtml(whenText)}`;
+    }
+    return;
+  }
+
+  // Nothing archived yet.
+  const year0 = REGULAR_SEASON.year;
+  if (title) title.textContent = `Final ${year0} Season Standings`;
+  if (sub) sub.textContent = "";
+  if (note) {
+    note.className = "tournament-note tournament-note-provisional";
+    note.innerHTML = regularSeasonCutoffPassed()
+      ? `<strong>Coming soon.</strong> The regular season closed ${escapeHtml(formatArchiveDate(REGULAR_SEASON.lastDay))}. The final standings will be posted here shortly — in the meantime, the <a href="ladder.html">Rankings</a> page shows them.`
+      : `<strong>Season in progress.</strong> The regular season runs through ${escapeHtml(formatArchiveDate(REGULAR_SEASON.lastDay))}. Final standings will be frozen here after the cutoff — see the live <a href="ladder.html">Rankings</a> until then.`;
+  }
+}
+
+async function loadSeasonArchivePage() {
+  const years = archivedSeasonYears();
+  const requested = Number(new URLSearchParams(location.search).get("season"));
+  SEASON_ARCHIVE_STATE.season = years.includes(requested) ? requested : (years[0] ?? null);
+
+  const tableSection = document.getElementById("season-archive-standings");
+  if (tableSection) tableSection.hidden = !years.length;
+
+  // Season picker — only once there's more than one season to choose from.
+  const picker = document.getElementById("season-archive-picker");
+  if (picker) {
+    picker.hidden = years.length < 2;
+    if (years.length > 1) {
+      picker.innerHTML = years.map((y) =>
+        `<button type="button" class="filter-btn${y === SEASON_ARCHIVE_STATE.season ? " active" : ""}" data-season="${y}">${y}</button>`
+      ).join("");
+      picker.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-season]");
+        if (!btn) return;
+        SEASON_ARCHIVE_STATE.season = Number(btn.dataset.season);
+        picker.querySelectorAll(".filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        const params = new URLSearchParams(location.search);
+        params.set("season", SEASON_ARCHIVE_STATE.season);
+        history.replaceState(null, "", `${location.pathname}?${params}`);
+        renderSeasonArchiveHeading();
+        renderSeasonArchiveTable();
+      });
     }
   }
-  if (tableSection) tableSection.hidden = !captured;
 
-  if (captured) {
+  renderSeasonArchiveHeading();
+
+  if (years.length) {
     document.querySelectorAll("#season-archive-filters .filter-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         SEASON_ARCHIVE_STATE.filter = btn.dataset.filter;

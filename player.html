@@ -22,7 +22,7 @@
   <meta name="robots" content="index, follow">
   <meta property="og:site_name" content="Restoration Tennis Ladder">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="style.css?v=63">
+  <link rel="stylesheet" href="style.css?v=64">
 </head>
 <body>
   <header class="site-header">
@@ -36,7 +36,7 @@
         <a href="rules.html">About</a>
         <a href="join.html">Join</a>
         <a href="ladder.html">Rankings</a>
-        <a href="season-2026.html">Final Standings</a>
+        <a href="final-standings.html">Final Standings</a>
         <a href="tournament.html">Tournament</a>
         <a href="report.html">Report Match</a>
         <a href="history.html">Match History</a>
@@ -51,7 +51,7 @@
       <a href="rules.html">About</a>
       <a href="join.html">Join</a>
       <a href="ladder.html">Rankings</a>
-      <a href="season-2026.html">Final Standings</a>
+      <a href="final-standings.html">Final Standings</a>
       <a href="tournament.html">Tournament</a>
       <a href="report.html">Report Match</a>
       <a href="history.html">Match History</a>
@@ -91,10 +91,9 @@
       </section>
     </div>
 
-    <section class="card dropin-section" id="dropin-section" style="display:none"></section>
-
     <section class="card">
-      <h2>Recent Matches</h2>
+      <h2>Match History</h2>
+      <p class="small-text pmh-note">Singles, doubles and incomplete matches. Drop-in mini-games are summarized above. Tap a match for details.</p>
       <div id="player-match-history">
         <p>Loading matches...</p>
       </div>
@@ -145,7 +144,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="app.js?v=70"></script>
+  <script src="season-archives.js?v=1"></script>
+  <script src="app.js?v=71"></script>
 <script>
   (function() {
     var p = location.pathname.split('/').pop() || 'index.html';
