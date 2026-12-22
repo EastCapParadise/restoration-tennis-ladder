@@ -560,10 +560,6 @@ tr:hover td {
   transition: background 0.15s ease;
 }
 
-.ladder-table tbody tr:hover td:first-child {
-  border-left: 3px solid rgba(31, 77, 58, 0.2);
-}
-
 .score-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -777,7 +773,6 @@ hr {
   line-height: 1.45;
   font-size: 0.95rem;
 }
-
 
 .rank-1 td {
   font-weight: 700;
@@ -1789,121 +1784,12 @@ th[data-sort]:hover {
   border-radius: 14px;
 }
 
-.ladder-table {
-  width: 100%;
-  min-width: 1300px;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.ladder-table th,
-.ladder-table td {
-  white-space: nowrap;
-  background: #fff;
-  padding: 5px 8px;
-  font-size: 12px;
-}
-
-.ladder-table thead th {
-  background: #edf2ee;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-bottom: 2px solid #dde6e0;
-}
-
-/* Rank column — z-index 15 keeps it above the Name column (z-index 13),
-   both kept below the site header's z-index 20 so they don't bleed over
-   the nav bar during vertical scroll */
-.ladder-table th:nth-child(1),
-.ladder-table td:nth-child(1) {
-  position: sticky;
-  left: 0;
-  min-width: 28px;
-  width: 28px;
-  overflow: hidden;
-  z-index: 15;
-  background: var(--card, #fff);
-  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.08);
-  text-align: center;
-}
-
-.ladder-table td:nth-child(1) {
-  font-size: 12px;
-  color: var(--muted);
-}
-
 /* Name column — flexes into remaining space, but caps out and truncates with
    an ellipsis rather than wrapping or bleeding past the sticky boundary */
-.ladder-table th:nth-child(2),
-.ladder-table td:nth-child(2) {
-  position: sticky;
-  left: 28px;
-  width: auto;
-  min-width: 100px;
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  z-index: 13;
-  background: var(--card, #fff);
-  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.08);
-  text-align: left;
-}
-
-.ladder-table td:nth-child(2) {
-  font-size: 13px;
-}
 
 /* Corner cells: distinct background so they don't bleed on horizontal scroll */
-.ladder-table thead th:nth-child(1),
-.ladder-table thead th:nth-child(2) {
-  background: #f8fafc;
-}
 
 /* Set reasonable widths for remaining columns */
-.ladder-table th:nth-child(15),
-.ladder-table td:nth-child(15) {
-  min-width: 95px;   /* Ladder */
-}
-
-.ladder-table th:nth-child(3),
-.ladder-table td:nth-child(3) {
-  width: 1%;         /* Area: 1% collapses to minimum content width in table-layout:auto */
-  white-space: nowrap;
-}
-
-.ladder-table th:nth-child(8),
-.ladder-table td:nth-child(8) {
-  width: 42px;
-  min-width: 42px;   /* Rating */
-  text-align: right;
-}
-
-.ladder-table th:nth-child(9),
-.ladder-table td:nth-child(9) {
-  width: 38px;
-  min-width: 38px;   /* Rating Δ */
-  text-align: right;
-}
-
-.ladder-table th:nth-child(11),
-.ladder-table td:nth-child(11) {
-  min-width: 44px;   /* SOS — wide enough for values like "3.14" or "—" */
-  text-align: right;
-}
-
-.ladder-table th:nth-child(12),
-.ladder-table td:nth-child(12),
-.ladder-table th:nth-child(13),
-.ladder-table td:nth-child(13),
-.ladder-table th:nth-child(14),
-.ladder-table td:nth-child(14),
-.ladder-table th:nth-child(15),
-.ladder-table td:nth-child(15) {
-  min-width: 80px;
-  text-align: right;
-}
 
 /* Mobile adjustments */
 @media (max-width: 768px) {
@@ -1912,170 +1798,26 @@ th[data-sort]:hover {
     border-radius: 12px;
   }
 
-  .ladder-table {
-    min-width: 0;
-    font-size: 11px;
-  }
-
-  /* Show More Stats reveals all 18 columns — their combined widths sum to
-     roughly 1000-1050px, well past the min-width:0 reset above. Give the
-     table an explicit floor so it can't be squeezed narrower than its own
-     columns. table-layout: fixed makes the browser respect each column's
-     explicit width exactly instead of redistributing based on content. */
-  .ladder-table.show-more-stats {
-    min-width: 1050px;
-    table-layout: fixed;
-  }
-
-  .ladder-table th,
-  .ladder-table td {
-    padding: 4px 6px;
-    font-size: 11px;
-  }
-
   /* Default mobile view: only Rank, Name, Pts, Rating are shown. Area, W, L,
      Win%, Rating Δ, Status, and SOS move behind Show More Stats — the same
      mechanism already used for the columns 12+ hide/reveal below. Scoped
      away from the Rating Climb variant, whose columns mean something else. */
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) th:nth-child(3),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) td:nth-child(3),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) th:nth-child(5),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) td:nth-child(5),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) th:nth-child(6),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) td:nth-child(6),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) th:nth-child(7),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) td:nth-child(7),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) th:nth-child(9),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) td:nth-child(9),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) th:nth-child(10),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) td:nth-child(10),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) th:nth-child(11),
-  .ladder-table:not(.show-more-stats):not(.ladder-table--rating-climb) td:nth-child(11) {
-    display: none;
-  }
-
-  /* Area, when revealed: explicit width instead of the desktop 1%-collapse
-     rule — table-layout: fixed (added above) can't collapse-to-content, so
-     every visible column needs a real px width or the browser assigns
-     leftover space arbitrarily */
-  .ladder-table.show-more-stats:not(.ladder-table--rating-climb) th:nth-child(3),
-  .ladder-table.show-more-stats:not(.ladder-table--rating-climb) td:nth-child(3) {
-    width: 70px;
-    max-width: 70px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
 
   /* Games W, Games L, Played, Ladder, DI W, DI L, Inc. — previously had only
      min-width (fine under table-layout:auto, but table-layout:fixed on the
      expanded table needs an explicit width for every visible column) */
-  .ladder-table th:nth-child(12),
-  .ladder-table td:nth-child(12),
-  .ladder-table th:nth-child(13),
-  .ladder-table td:nth-child(13),
-  .ladder-table th:nth-child(14),
-  .ladder-table td:nth-child(14) {
-    width: 80px;
-  }
-
-  .ladder-table th:nth-child(15),
-  .ladder-table td:nth-child(15) {
-    width: 95px;
-  }
-
-  .ladder-table th:nth-child(16),
-  .ladder-table td:nth-child(16),
-  .ladder-table th:nth-child(17),
-  .ladder-table td:nth-child(17) {
-    width: 56px;
-  }
-
-  .ladder-table th:nth-child(18),
-  .ladder-table td:nth-child(18) {
-    width: 50px;
-  }
-
-  /* Name column on mobile — tighter to save horizontal space, never wraps */
-  .ladder-table th:nth-child(2),
-  .ladder-table td:nth-child(2) {
-    max-width: 120px !important;
-    width: 120px !important;
-    min-width: 0 !important;
-    white-space: nowrap !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ladder-table td:nth-child(2) {
-    font-size: 12px;
-  }
 
   /* Points — always visible on mobile */
-  .ladder-table th:nth-child(4),
-  .ladder-table td:nth-child(4) {
-    width: 40px !important;
-    min-width: 0 !important;
-    max-width: 40px !important;
-    text-align: right;
-  }
-
-  /* W, L — compact sizing when revealed via Show More Stats */
-  .ladder-table th:nth-child(5),
-  .ladder-table td:nth-child(5),
-  .ladder-table th:nth-child(6),
-  .ladder-table td:nth-child(6) {
-    width: 32px !important;
-    min-width: 0 !important;
-    max-width: 32px !important;
-    text-align: right;
-  }
 
   /* Win% — compact sizing when revealed via Show More Stats */
-  .ladder-table th:nth-child(7),
-  .ladder-table td:nth-child(7) {
-    width: 40px !important;
-    min-width: 0 !important;
-    max-width: 40px !important;
-    text-align: right;
-  }
 
   /* Rating — always visible on mobile */
-  .ladder-table th:nth-child(8),
-  .ladder-table td:nth-child(8) {
-    width: 44px !important;
-    min-width: 0 !important;
-    max-width: 44px !important;
-    text-align: right;
-  }
 
   /* Rating Δ — compact sizing when revealed via Show More Stats */
-  .ladder-table th:nth-child(9),
-  .ladder-table td:nth-child(9) {
-    width: 40px !important;
-    min-width: 0 !important;
-    max-width: 40px !important;
-    text-align: right;
-  }
 
   /* Status — compact sizing when revealed via Show More Stats */
-  .ladder-table th:nth-child(10),
-  .ladder-table td:nth-child(10) {
-    width: 48px !important;
-    min-width: 0 !important;
-    max-width: 48px !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 
   /* SOS — compact sizing when revealed via Show More Stats */
-  .ladder-table th:nth-child(11),
-  .ladder-table td:nth-child(11) {
-    width: 36px !important;
-    min-width: 0 !important;
-    max-width: 36px !important;
-    text-align: right;
-  }
 
   /* Directory Name column: allow wrapping on mobile so long names don't bleed */
   .directory-table th:nth-child(2),
@@ -2141,55 +1883,15 @@ th[data-sort]:hover {
   }
 }
 
-/* Landscape mobile: shorter viewport height makes the wide 120px Name column
-   crowd the visible columns even more — narrow it further */
-@media (max-width: 767px) and (orientation: landscape) {
-  .ladder-table th:nth-child(2),
-  .ladder-table td:nth-child(2) {
-    width: 90px !important;
-    max-width: 90px !important;
-    white-space: nowrap !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
 /* Rating Climb tab: thead/tbody are swapped to a compact 6-column layout
    (Rank, Name, Initial, Current, Change, Matches) via .ladder-table--rating-climb,
    but the shared Name-column rule above still applies its 120px mobile width —
    too wide alongside four numeric columns on a narrow screen. Narrow it here. */
-@media (max-width: 767px) {
-  .ladder-table--rating-climb th:nth-child(2),
-  .ladder-table--rating-climb td:nth-child(2) {
-    width: 90px !important;
-    max-width: 90px !important;
-    min-width: 0 !important;
-    white-space: nowrap !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
 
 @media (max-width: 480px) {
   .table-wrap {
     overflow-x: auto;
     border-radius: 10px;
-  }
-
-  .ladder-table {
-    min-width: 0;
-    font-size: 11px;
-  }
-
-  .ladder-table.show-more-stats {
-    min-width: 1050px;
-    table-layout: fixed;
-  }
-
-  .ladder-table th,
-  .ladder-table td {
-    padding: 4px 6px;
-    font-size: 11px;
   }
 
   .directory-table {
@@ -2204,65 +1906,8 @@ th[data-sort]:hover {
   }
 }
 
-/* Desktop Rankings column widths */
-@media (min-width: 768px) {
-  /* Points, Win%: short numeric values — keep them narrow */
-  .ladder-table th:nth-child(4),
-  .ladder-table td:nth-child(4),
-  .ladder-table th:nth-child(7),
-  .ladder-table td:nth-child(7) {
-    width: 38px;
-    min-width: 38px;
-    text-align: right;
-  }
-
-  /* W, L: even narrower — single or double digit values */
-  .ladder-table th:nth-child(5),
-  .ladder-table td:nth-child(5),
-  .ladder-table th:nth-child(6),
-  .ladder-table td:nth-child(6) {
-    width: 26px;
-    min-width: 26px;
-    text-align: right;
-  }
-}
-
 /* Subtle zebra striping so dense rows stay easy to scan. Excludes rows that
    already carry their own highlight (top-3 medal colors, top-10 tint, "me"). */
-.ladder-table tbody tr:nth-child(even):not(.rank-1):not(.rank-2):not(.rank-3):not(.rank-top-10):not(.rank-me) td {
-  background: rgba(15, 23, 42, 0.025);
-}
-
-/* Sticky Rank/Name columns must stay opaque during horizontal scroll no
-   matter what the row background is doing, or scrolling content bleeds
-   through underneath them. The zebra stripe rule above has higher
-   specificity than the sticky columns' own background (five :not()
-   clauses), so it wins there without !important; rank-1/2/3 already lose
-   to the sticky columns' base specificity on their own, so no !important
-   needed for those. rank-me is already solid via its own !important rule
-   (style.css ~3920-3941) and is intentionally left alone here. */
-.ladder-table tbody tr:nth-child(even) td:nth-child(1),
-.ladder-table tbody tr:nth-child(even) td:nth-child(2) {
-  background: var(--card, #fff) !important;
-}
-
-.ladder-table .rank-1 td:nth-child(1),
-.ladder-table .rank-1 td:nth-child(2) {
-  /* rgba alone is never opaque — it composites with whatever scrolls
-     underneath a sticky cell regardless of specificity. Layer the gold
-     tint over a solid base so the result is fully opaque. */
-  background: linear-gradient(rgba(255, 215, 0, 0.25), rgba(255, 215, 0, 0.25)), var(--card, #fff) !important;
-}
-
-.ladder-table .rank-2 td:nth-child(1),
-.ladder-table .rank-2 td:nth-child(2) {
-  background: rgba(180, 190, 210, 0.18);
-}
-
-.ladder-table .rank-3 td:nth-child(1),
-.ladder-table .rank-3 td:nth-child(2) {
-  background: linear-gradient(rgba(205, 127, 50, 0.25), rgba(205, 127, 50, 0.25)), var(--card, #fff) !important;
-}
 
 /* Enable momentum scrolling on iOS */
 
@@ -2362,11 +2007,6 @@ th[data-sort]:hover {
 .badge-women {
   background: #f3e8ff;
   color: #7e22ce;
-}
-
-.ladder-table td:last-child,
-.ladder-table th:last-child {
-  text-align: center;
 }
 
 /* Directory column sizing */
@@ -2492,7 +2132,6 @@ th[data-sort]:hover {
 .directory-table td:nth-child(6) {
   width: 18%;
 }
-
 
 /* =========================
    DIRECTORY PAGE
@@ -2832,12 +2471,6 @@ th[data-sort]:hover {
   }
 }
 
-/* Left align Area column specifically */
-.ladder-table th[data-label="Area"],
-.ladder-table td[data-label="Area"] {
-  text-align: left;
-}
-
 /* Text button styling */
 .text-btn {
   display: inline-flex;
@@ -2904,17 +2537,6 @@ th[data-sort]:hover {
 /* =========================
    LADDER — SHOW/HIDE COLS
 ========================= */
-
-.ladder-table th:nth-child(n+12),
-.ladder-table td:nth-child(n+12) {
-  display: none;
-}
-
-.ladder-table.show-more-stats th:nth-child(n+12),
-.ladder-table.show-more-stats td:nth-child(n+12) {
-  display: table-cell;
-}
-
 
 .toggle-stats-link {
   background: var(--bg);
@@ -3115,10 +2737,6 @@ th[data-sort]:hover {
 /* =========================
    LADDER — RATING CLIMB TABLE
 ========================= */
-
-.ladder-table--rating-climb {
-  min-width: 480px;
-}
 
 .rc-gain-pos  { color: #16a34a; font-weight: 700; }
 .rc-gain-neg  { color: #dc2626; font-weight: 700; }
@@ -3975,7 +3593,6 @@ th[data-sort]:hover {
   margin-top: 2px;
 }
 
-
 /* =========================
    DIRECTORY SCROLL MIRROR
    Mirrored scrollbar below the Directory table so users can scroll
@@ -4594,21 +4211,7 @@ th[data-sort]:hover {
 .btn-complete-match:hover { background: var(--green-dark); }
 .btn-complete-match:disabled { opacity: 0.65; cursor: not-allowed; }
 
-/* Inc. column (18th) in rankings table */
-.ladder-table th:nth-child(18),
-.ladder-table td:nth-child(18) {
-  min-width: 50px;
-  text-align: right;
-}
-
 /* DI W / DI L columns (16th and 17th) */
-.ladder-table th:nth-child(16),
-.ladder-table td:nth-child(16),
-.ladder-table th:nth-child(17),
-.ladder-table td:nth-child(17) {
-  min-width: 56px;
-  text-align: right;
-}
 
 /* =========================
    MATCH PHOTOS

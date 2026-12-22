@@ -10,10 +10,9 @@ const state = {
     search: "",
     sortBy: "ladder_points",
     sortDir: "desc",
-    // Desktop defaults to expanded (every column visible without a click);
-    // mobile keeps the collapsed default. Computed once at script load —
-    // resizing the window afterward never re-applies this default.
-    showMoreStats: window.innerWidth >= 768,
+    // Lean by default on every screen size: Rank, Name, Area, Points, W–L,
+    // Rating. "Show More Stats" reveals the secondary (.c-sec) columns.
+    showMoreStats: false,
     userHasSorted: false
   },
   history: {
@@ -560,9 +559,33 @@ function getLadderBodyEl() {
 }
 
 function getLadderColspan() {
-  if (state.ladder.mode === "rating-climb") return 6;
-  return state.ladder.showMoreStats ? 18 : 11;
+  return state.ladder.mode === "rating-climb" ? 6 : LADDER_COLUMN_COUNT;
 }
+
+// Rankings columns. Primary (always shown): Rank, Name, Area, Points, W–L,
+// Rating. Secondary (.c-sec) columns sit behind "Show More Stats" on every
+// screen size. Styling is class-based (design.css, STAT TABLES) — never
+// nth-child — so the column order can change without breaking it.
+const LADDER_HEAD_HTML = `
+        <th class="c-rank" data-sort="season_rank">Rank</th>
+        <th class="c-name" data-sort="name">Name</th>
+        <th class="c-text" data-sort="area">Area</th>
+        <th class="num c-pri" data-sort="ladder_points" title="Includes drop-in game points">Points</th>
+        <th class="num c-pri c-wl" data-sort="wins" data-label="W–L" title="Wins–losses">W–L</th>
+        <th class="num c-pri" data-sort="dynamic_rating">Rating</th>
+        <th class="num c-sec" data-sort="win_pct">Win%</th>
+        <th class="num c-sec" data-sort="rating_delta">Rating Δ</th>
+        <th class="c-sec c-text" data-sort="status">Status</th>
+        <th class="num c-sec" data-sort="sos" title="Average rating of opponents faced">SOS</th>
+        <th class="num c-sec" data-sort="games_won">Games W</th>
+        <th class="num c-sec" data-sort="games_lost">Games L</th>
+        <th class="num c-sec" data-sort="matches_played">Played</th>
+        <th class="c-sec c-text" data-sort="sex">Ladder</th>
+        <th class="num c-sec" data-sort="mini_games_won" title="Drop-in games won">DI W</th>
+        <th class="num c-sec" data-sort="mini_games_lost" title="Drop-in games lost">DI L</th>
+        <th class="num c-sec" data-sort="incomplete_matches" title="Incomplete matches — started but not yet finished">Inc.</th>
+      `;
+const LADDER_COLUMN_COUNT = 17;
 
 function isFormatMode() {
   return state.ladder.mode === "singles" || state.ladder.mode === "doubles";
@@ -1068,26 +1091,7 @@ function renderLadder(players) {
   if (state.ladder._theadIsRatingClimb) {
     const theadTr = document.querySelector(".ladder-table thead tr");
     if (theadTr) {
-      theadTr.innerHTML = `
-        <th data-sort="season_rank">Rank</th>
-        <th data-sort="name">Name</th>
-        <th data-sort="area">Area</th>
-        <th class="num" data-sort="ladder_points" title="Includes drop-in game points">Points</th>
-        <th class="num" data-sort="wins">W</th>
-        <th class="num" data-sort="losses">L</th>
-        <th class="num" data-sort="win_pct">Win%</th>
-        <th class="num" data-sort="dynamic_rating">Rating</th>
-        <th class="num" data-sort="rating_delta">Rating Δ</th>
-        <th data-sort="status">Status</th>
-        <th class="num" data-sort="sos" title="Average rating of opponents faced">SOS</th>
-        <th class="num" data-sort="games_won">Games W</th>
-        <th class="num" data-sort="games_lost">Games L</th>
-        <th class="num" data-sort="matches_played">Played</th>
-        <th data-sort="sex">Ladder</th>
-        <th class="num" data-sort="mini_games_won" title="Drop-in games won">DI W</th>
-        <th class="num" data-sort="mini_games_lost" title="Drop-in games lost">DI L</th>
-        <th class="num" data-sort="incomplete_matches" title="Incomplete matches — started but not yet finished">Inc.</th>
-      `;
+      theadTr.innerHTML = LADDER_HEAD_HTML;
     }
     setupLadderSorting();
     const tbl = document.querySelector(".ladder-table");
@@ -1123,28 +1127,27 @@ function renderLadder(players) {
 
     return `
       <tr class="${rowClass}">
-        <td>${badge}${moveHtml}</td>
-        <td><a class="player-link" href="player.html?id=${player.id}">${escapeHtml(player.name || "")}</a>${youTag}</td>
-        <td>${escapeHtml(player.area || "")}</td>
-        <td class="num">${player.ladder_points ?? 0}</td>
-        <td class="num">${player.wins ?? 0}</td>
-        <td class="num">${player.losses ?? 0}</td>
-        <td class="num">${formatWinPct(player.wins, player.losses)}</td>
-        <td class="num">${formatDisplayRating(player.dynamic_rating)}</td>
-        <td class="num ${rdClass}">${rdFmt}</td>
-        <td>${escapeHtml(player.status || "—")}</td>
-        <td class="num">${player.sos != null ? player.sos : "—"}</td>
-        <td class="num">${player.games_won ?? 0}</td>
-        <td class="num">${player.games_lost ?? 0}</td>
-        <td class="num">${player.matches_played ?? 0}</td>
-        <td>
+        <td class="c-rank">${badge}${moveHtml}</td>
+        <td class="c-name"><a class="player-link" href="player.html?id=${player.id}" title="${escapeHtml(player.name || "")}">${escapeHtml(player.name || "")}</a>${youTag}</td>
+        <td class="c-text" title="${escapeHtml(player.area || "")}">${escapeHtml(player.area || "")}</td>
+        <td class="num c-pri">${player.ladder_points ?? 0}</td>
+        <td class="num c-pri c-wl">${player.wins ?? 0}-${player.losses ?? 0}</td>
+        <td class="num c-pri">${formatDisplayRating(player.dynamic_rating)}</td>
+        <td class="num c-sec">${formatWinPct(player.wins, player.losses)}</td>
+        <td class="num c-sec ${rdClass}">${rdFmt}</td>
+        <td class="c-sec c-text">${escapeHtml(player.status || "—")}</td>
+        <td class="num c-sec">${player.sos != null ? player.sos : "—"}</td>
+        <td class="num c-sec">${player.games_won ?? 0}</td>
+        <td class="num c-sec">${player.games_lost ?? 0}</td>
+        <td class="num c-sec">${player.matches_played ?? 0}</td>
+        <td class="c-sec c-text">
           ${player.sex?.toLowerCase().startsWith("m")
             ? '<span class="ladder-badge badge-men">M</span>'
             : '<span class="ladder-badge badge-women">W</span>'}
         </td>
-        <td class="num">${player.mini_games_won ?? 0}</td>
-        <td class="num">${player.mini_games_lost ?? 0}</td>
-        <td class="num">${player.incomplete_matches > 0 ? player.incomplete_matches : "—"}</td>
+        <td class="num c-sec">${player.mini_games_won ?? 0}</td>
+        <td class="num c-sec">${player.mini_games_lost ?? 0}</td>
+        <td class="num c-sec">${player.incomplete_matches > 0 ? player.incomplete_matches : "—"}</td>
       </tr>
     `;
   }).join("");
@@ -1171,12 +1174,12 @@ function renderRatingClimb(players) {
   const theadTr = document.querySelector(".ladder-table thead tr");
   if (theadTr) {
     theadTr.innerHTML = `
-      <th>Rank</th>
-      <th>Name</th>
-      <th class="num">Initial</th>
-      <th class="num">Current</th>
-      <th class="num">Change</th>
-      <th class="num">Matches</th>
+      <th class="c-rank">Rank</th>
+      <th class="c-name">Name</th>
+      <th class="num c-pri">Initial</th>
+      <th class="num c-pri">Current</th>
+      <th class="num c-pri">Change</th>
+      <th class="num c-pri">Matches</th>
     `;
   }
   const tbl = document.querySelector(".ladder-table");
@@ -1212,12 +1215,12 @@ function renderRatingClimb(players) {
 
     return `
       <tr class="${rowClass}">
-        <td>${badge}</td>
-        <td><a class="player-link" href="player.html?id=${player.id}">${escapeHtml(player.name || "")}</a>${youTag}</td>
-        <td class="num">${ir.toFixed(2)}</td>
-        <td class="num">${curr.toFixed(2)}</td>
-        <td class="num ${gainClass}">${gainFmt}</td>
-        <td class="num">${player.matches_played ?? 0}</td>
+        <td class="c-rank">${badge}</td>
+        <td class="c-name"><a class="player-link" href="player.html?id=${player.id}" title="${escapeHtml(player.name || "")}">${escapeHtml(player.name || "")}</a>${youTag}</td>
+        <td class="num c-pri">${ir.toFixed(2)}</td>
+        <td class="num c-pri">${curr.toFixed(2)}</td>
+        <td class="num c-pri ${gainClass}">${gainFmt}</td>
+        <td class="num c-pri">${player.matches_played ?? 0}</td>
       </tr>
     `;
   }).join("");
@@ -1341,11 +1344,7 @@ function setupShowMoreStats() {
   const btn = document.getElementById("show-more-stats-btn");
   if (!btn) return;
 
-  // Desktop defaults to expanded (state.ladder.showMoreStats is set from
-  // window.innerWidth at page load, above) — apply that initial state to
-  // the table and button before any click, so desktop users see every
-  // column without needing to toggle it themselves. This only runs once
-  // at setup; resizing the window afterward never re-applies the default.
+  // Collapsed by default on every screen size (state.ladder.showMoreStats).
   const table = document.querySelector(".ladder-table");
   if (table) table.classList.toggle("show-more-stats", state.ladder.showMoreStats);
   btn.textContent = state.ladder.showMoreStats ? "Show Less ▴" : "Show More Stats ▾";
@@ -6563,19 +6562,18 @@ function renderSeasonArchiveTable() {
 
   body.innerHTML = players.map((p) => `
     <tr${p.rank >= 1 && p.rank <= 3 ? ` class="rank-${p.rank}"` : ""}>
-      <td>${rankBadgeHtml(p.rank)}</td>
-      <td><a class="player-link" href="player.html?id=${encodeURIComponent(p.id)}">${escapeHtml(p.name || "")}</a></td>
-      <td class="num">${p.ladder_points}</td>
-      <td class="num">${p.wins}</td>
-      <td class="num">${p.losses}</td>
-      <td class="num">${formatWinPct(p.wins, p.losses)}</td>
-      <td class="num">${p.matches_played}</td>
-      <td class="num">${formatDisplayRating(p.dynamic_rating)}</td>
-      <td class="num">${p.sos != null ? p.sos : "—"}</td>
-      <td class="num">${p.games_won}</td>
-      <td class="num">${p.games_lost}</td>
+      <td class="c-rank">${rankBadgeHtml(p.rank)}</td>
+      <td class="c-name"><a class="player-link" href="player.html?id=${encodeURIComponent(p.id)}" title="${escapeHtml(p.name || "")}">${escapeHtml(p.name || "")}</a></td>
+      <td class="num c-pri">${p.ladder_points}</td>
+      <td class="num c-pri c-wl">${p.wins}-${p.losses}</td>
+      <td class="num c-pri">${formatDisplayRating(p.dynamic_rating)}</td>
+      <td class="num c-sec">${formatWinPct(p.wins, p.losses)}</td>
+      <td class="num c-sec">${p.matches_played}</td>
+      <td class="num c-sec">${p.sos != null ? p.sos : "—"}</td>
+      <td class="num c-sec">${p.games_won}</td>
+      <td class="num c-sec">${p.games_lost}</td>
     </tr>
-  `).join("") || `<tr><td colspan="11">No players in this view.</td></tr>`;
+  `).join("") || `<tr><td colspan="10">No players in this view.</td></tr>`;
 }
 
 function setupSeasonArchiveCaptureTool() {
@@ -6688,6 +6686,15 @@ async function loadSeasonArchivePage() {
         renderSeasonArchiveTable();
       });
     });
+    // Same progressive disclosure as Rankings: lean by default.
+    const moreBtn = document.getElementById("archive-more-stats-btn");
+    const archiveTable = document.querySelector(".archive-table");
+    if (moreBtn && archiveTable) {
+      moreBtn.addEventListener("click", () => {
+        const open = archiveTable.classList.toggle("show-more-stats");
+        moreBtn.textContent = open ? "Show Less ▴" : "Show More Stats ▾";
+      });
+    }
     renderSeasonArchiveTable();
   }
   setupSeasonArchiveCaptureTool();

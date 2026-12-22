@@ -22,8 +22,8 @@
   <meta name="robots" content="index, follow">
   <meta property="og:site_name" content="Restoration Tennis Ladder">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="style.css?v=66">
-  <link rel="stylesheet" href="design.css?v=1">
+  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="design.css?v=2">
 </head>
 <body>
   <header class="site-header">
@@ -93,32 +93,31 @@
       </div>
 
       <div class="table-wrap">
-        <table class="ladder-table">
+        <table class="ladder-table stat-table collapsible">
           <thead>
             <tr>
-              <th data-sort="season_rank">Rank</th>
-              <th data-sort="name">Name</th>
-              <th data-sort="area">Area</th>
-              <th class="num" data-sort="ladder_points" title="Includes drop-in game points">Points</th>
-              <th class="num" data-sort="wins">W</th>
-              <th class="num" data-sort="losses">L</th>
-              <th class="num" data-sort="win_pct">Win%</th>
-              <th class="num" data-sort="dynamic_rating">Rating</th>
-              <th class="num" data-sort="rating_delta">Rating Δ</th>
-              <th data-sort="status">Status</th>
-              <th class="num" data-sort="sos" title="Average rating of opponents faced">SOS</th>
-              <th class="num" data-sort="games_won">Games W</th>
-              <th class="num" data-sort="games_lost">Games L</th>
-              <th class="num" data-sort="matches_played">Played</th>
-              <th data-sort="sex">Ladder</th>
-              <th class="num" data-sort="mini_games_won" title="Drop-in games won">DI W</th>
-              <th class="num" data-sort="mini_games_lost" title="Drop-in games lost">DI L</th>
-              <th class="num" data-sort="incomplete_matches" title="Incomplete matches — started but not yet finished">Inc.</th>
+              <th class="c-rank" data-sort="season_rank">Rank</th>
+              <th class="c-name" data-sort="name">Name</th>
+              <th class="c-text" data-sort="area">Area</th>
+              <th class="num c-pri" data-sort="ladder_points" title="Includes drop-in game points">Points</th>
+              <th class="num c-pri c-wl" data-sort="wins" data-label="W–L" title="Wins–losses">W–L</th>
+              <th class="num c-pri" data-sort="dynamic_rating">Rating</th>
+              <th class="num c-sec" data-sort="win_pct">Win%</th>
+              <th class="num c-sec" data-sort="rating_delta">Rating Δ</th>
+              <th class="c-sec c-text" data-sort="status">Status</th>
+              <th class="num c-sec" data-sort="sos" title="Average rating of opponents faced">SOS</th>
+              <th class="num c-sec" data-sort="games_won">Games W</th>
+              <th class="num c-sec" data-sort="games_lost">Games L</th>
+              <th class="num c-sec" data-sort="matches_played">Played</th>
+              <th class="c-sec c-text" data-sort="sex">Ladder</th>
+              <th class="num c-sec" data-sort="mini_games_won" title="Drop-in games won">DI W</th>
+              <th class="num c-sec" data-sort="mini_games_lost" title="Drop-in games lost">DI L</th>
+              <th class="num c-sec" data-sort="incomplete_matches" title="Incomplete matches — started but not yet finished">Inc.</th>
             </tr>
           </thead>
           <tbody id="ladder-body">
             <tr>
-              <td colspan="7">Loading rankings...</td>
+              <td colspan="17">Loading rankings...</td>
             </tr>
           </tbody>
         </table>
@@ -128,7 +127,7 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=76"></script>
+  <script src="app.js?v=77"></script>
 <script>
   (function() {
     var p = location.pathname.split('/').pop() || 'index.html';

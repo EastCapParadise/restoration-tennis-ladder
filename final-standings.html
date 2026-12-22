@@ -22,8 +22,8 @@
   <meta name="robots" content="index, follow">
   <meta property="og:site_name" content="Restoration Tennis Ladder">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="style.css?v=66">
-  <link rel="stylesheet" href="design.css?v=1">
+  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="design.css?v=2">
 </head>
 <body>
   <header class="site-header">
@@ -76,27 +76,29 @@
     <section class="card" id="season-archive-capture" hidden></section>
 
     <section class="card" id="season-archive-standings" hidden>
-      <div class="button-group ladder-filters" id="season-archive-filters">
-        <button type="button" class="filter-btn active" data-filter="All">All Players</button>
-        <button type="button" class="filter-btn" data-filter="Man">Men's Ladder</button>
-        <button type="button" class="filter-btn" data-filter="Woman">Women's Ladder</button>
+      <div class="ladder-filters-row">
+        <div class="button-group ladder-filters" id="season-archive-filters">
+          <button type="button" class="filter-btn active" data-filter="All">All Players</button>
+          <button type="button" class="filter-btn" data-filter="Man">Men's Ladder</button>
+          <button type="button" class="filter-btn" data-filter="Woman">Women's Ladder</button>
+        </div>
+        <button type="button" id="archive-more-stats-btn" class="toggle-stats-link">Show More Stats ▾</button>
       </div>
 
       <div class="table-wrap">
-        <table class="archive-table">
+        <table class="archive-table stat-table collapsible">
           <thead>
             <tr>
-              <th>Rank</th>
-              <th>Name</th>
-              <th class="num" title="Includes drop-in game points">Points</th>
-              <th class="num">W</th>
-              <th class="num">L</th>
-              <th class="num">Win%</th>
-              <th class="num">Played</th>
-              <th class="num">Rating</th>
-              <th class="num" title="Average rating of opponents faced">SOS</th>
-              <th class="num">Games W</th>
-              <th class="num">Games L</th>
+              <th class="c-rank">Rank</th>
+              <th class="c-name">Name</th>
+              <th class="num c-pri" title="Includes drop-in game points">Points</th>
+              <th class="num c-pri c-wl" title="Wins–losses">W–L</th>
+              <th class="num c-pri">Rating</th>
+              <th class="num c-sec">Win%</th>
+              <th class="num c-sec">Played</th>
+              <th class="num c-sec" title="Average rating of opponents faced">SOS</th>
+              <th class="num c-sec">Games W</th>
+              <th class="num c-sec">Games L</th>
             </tr>
           </thead>
           <tbody id="season-archive-body"></tbody>
@@ -108,7 +110,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="season-archives.js?v=2"></script>
-  <script src="app.js?v=76"></script>
+  <script src="app.js?v=77"></script>
 <script>
   (function() {
     var p = location.pathname.split('/').pop() || 'index.html';

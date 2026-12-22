@@ -483,13 +483,13 @@
     }
 
     const rows = ranked.map((r, i) => `<tr${r.player_id === myId ? ' class="wl-me"' : ''}>
-        <td class="num">${i + 1}</td>
-        <td>${esc(r.name)} ${tierBadge(r.player_id)}</td>
-        <td class="num">${r.mp}</td>
-        <td class="num">${r.w}-${r.l}</td>
-        <td class="num">${r.gw}-${r.gl}</td>
-        <td class="num">${fmt1(r.points)}</td>
-        <td class="num"><strong>${fmt2(r.avg)}</strong></td>
+        <td class="num c-rank">${i + 1}</td>
+        <td class="c-name"><span class="c-name-text" title="${esc(r.name)}">${esc(r.name)}</span> ${tierBadge(r.player_id)}</td>
+        <td class="num c-sec">${r.mp}</td>
+        <td class="num c-pri">${r.w}-${r.l}</td>
+        <td class="num c-sec">${r.gw}-${r.gl}</td>
+        <td class="num c-pri">${fmt1(r.points)}</td>
+        <td class="num c-pri"><strong>${fmt2(r.avg)}</strong></td>
       </tr>`).join('');
 
     return `${weekCard}
@@ -500,8 +500,8 @@
           <div class="wl-stat"><div class="wl-stat-value">${weeksLeft}</div><div class="wl-stat-label">of ${counted.length} weeks left</div></div>
           <div class="wl-stat"><div class="wl-stat-value">${ranked.length}</div><div class="wl-stat-label">players ranked</div></div>
         </div>
-        ${ranked.length ? `<div class="wl-table-wrap"><table class="wl-table">
-          <thead><tr><th class="num">#</th><th>Player</th><th class="num">MP</th><th class="num">W-L</th><th class="num" title="Sets 1 and 2">Games</th><th class="num">Points</th><th class="num">Avg</th></tr></thead>
+        ${ranked.length ? `<div class="wl-table-wrap"><table class="wl-table stat-table wl-standings">
+          <thead><tr><th class="num c-rank">#</th><th class="c-name">Player</th><th class="num c-sec" title="Matches played">MP</th><th class="num c-pri">W-L</th><th class="num c-sec" title="Sets 1 and 2">Games</th><th class="num c-pri">Points</th><th class="num c-pri">Avg</th></tr></thead>
           <tbody>${rows}</tbody></table></div>`
           : `<p class="wl-note muted">No one has played ${s.min_matches} matches yet.</p>`}
         <p class="small-text">Ranked by average points per match, then total points, matches won, share of games won (sets 1 and 2), matches played, and roster rank. W-L counts only two-set wins. The bonus night doesn't count.</p>
