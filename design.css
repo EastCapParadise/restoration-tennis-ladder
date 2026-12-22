@@ -478,7 +478,7 @@ th[data-sort]:hover { color: var(--brand-800); background: var(--brand-50); }
   .stat-table:not(.show-more-stats) .c-name { width: auto; }
   .stat-table:not(.show-more-stats) td.c-name { overflow: hidden; text-overflow: ellipsis; }
   .stat-table:not(.show-more-stats) .c-text { width: 54px; overflow: hidden; text-overflow: ellipsis; }
-  .stat-table:not(.show-more-stats) .c-area { width: 42px; }
+  .ladder-table .c-area { display: none; } /* Rankings: no Area column on phones, collapsed or expanded */
   .c-area .area-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* still read by screen readers */
   .c-area .area-short { display: inline; }
   .wl-table.wl-players { min-width: 0; }

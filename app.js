@@ -558,7 +558,8 @@ function getLadderBodyEl() {
   return document.getElementById("ladder-body");
 }
 
-// Phones show a short Area label (design.css hides .area-full under 700px);
+// Winter League Players shows a short Area label on phones (design.css hides
+// .area-full under 700px); Rankings hides its Area column there entirely;
 // unknown areas fall back to the full name, truncated by CSS.
 const AREA_SHORT = {
   "Arlington": "Arl", "South Arlington": "S Arl", "Falls Church": "FC",
