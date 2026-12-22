@@ -891,15 +891,15 @@
           ].join(' ');
           return `<tr${pid === myId ? ' class="wl-me"' : ''}>
             <td>${esc(nameOf(pid))} ${tags}</td>
-            <td>${esc(r.area || '')}</td>
+            <td class="c-area" title="${esc(r.area || '')}">${areaCellHtml(r.area)}</td>
             <td class="num">${s.mp}</td>
             <td class="num">${s.w}-${s.l}</td>
             <td class="num">${s.mp ? fmt2(s.avg) : '—'}</td></tr>`;
         }).join('');
       return `<section class="card">
         <h3><span class="wl-tier ${t}">${t}</span> Tier ${t}</h3>
-        <div class="wl-table-wrap"><table class="wl-table">
-          <thead><tr><th>Player</th><th>Area</th><th class="num">MP</th><th class="num">W-L</th><th class="num">Avg</th></tr></thead>
+        <div class="wl-table-wrap"><table class="wl-table wl-players">
+          <thead><tr><th>Player</th><th class="c-area">Area</th><th class="num">MP</th><th class="num">W-L</th><th class="num">Avg</th></tr></thead>
           <tbody>${rows || '<tr><td colspan="5">—</td></tr>'}</tbody></table></div>
       </section>`;
     }).join('') + '<p class="small-text">Counted weeks only (not the bonus night).</p>';
