@@ -23,7 +23,7 @@
   <meta property="og:site_name" content="Restoration Tennis Ladder">
   <meta property="og:type" content="website">
   <link rel="stylesheet" href="style.css?v=67">
-  <link rel="stylesheet" href="design.css?v=2">
+  <link rel="stylesheet" href="design.css?v=3">
 </head>
 <body>
   <header class="site-header">
@@ -98,7 +98,7 @@
             <tr>
               <th class="c-rank" data-sort="season_rank">Rank</th>
               <th class="c-name" data-sort="name">Name</th>
-              <th class="c-text" data-sort="area">Area</th>
+              <th class="c-text c-area" data-sort="area">Area</th>
               <th class="num c-pri" data-sort="ladder_points" title="Includes drop-in game points">Points</th>
               <th class="num c-pri c-wl" data-sort="wins" data-label="W–L" title="Wins–losses">W–L</th>
               <th class="num c-pri" data-sort="dynamic_rating">Rating</th>
@@ -127,7 +127,7 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=77"></script>
+  <script src="app.js?v=78"></script>
 <script>
   (function() {
     var p = location.pathname.split('/').pop() || 'index.html';

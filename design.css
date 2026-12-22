@@ -441,6 +441,7 @@ th[data-sort]:hover { color: var(--brand-800); background: var(--brand-50); }
 .stat-table td.c-sec.rc-gain-pos { color: var(--win, #16a34a); }
 .stat-table td.c-sec.rc-gain-neg { color: var(--loss, #dc2626); }
 .stat-table.collapsible:not(.show-more-stats) .c-sec { display: none; }
+.stat-table .area-short { display: none; }
 .stat-table .rank-move { font-size: 10px; margin-left: 3px; }
 .stat-table .rank-badge { min-width: 22px; height: 22px; font-size: 13px; padding: 0 5px; margin: -4px 0; vertical-align: middle; }
 .stat-table .rank-me-tag { font-size: 11px; line-height: 1.2; }
@@ -477,6 +478,9 @@ th[data-sort]:hover { color: var(--brand-800); background: var(--brand-50); }
   .stat-table:not(.show-more-stats) .c-name { width: auto; }
   .stat-table:not(.show-more-stats) td.c-name { overflow: hidden; text-overflow: ellipsis; }
   .stat-table:not(.show-more-stats) .c-text { width: 54px; overflow: hidden; text-overflow: ellipsis; }
+  .stat-table:not(.show-more-stats) .c-area { width: 42px; }
+  .stat-table .c-area .area-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* still read by screen readers */
+  .stat-table .c-area .area-short { display: inline; }
   .stat-table:not(.show-more-stats) .c-pri { width: 44px; }
   .stat-table:not(.show-more-stats) .c-pri:last-child { width: 50px; }
   .stat-table:not(.show-more-stats) .c-sec { width: 44px; }

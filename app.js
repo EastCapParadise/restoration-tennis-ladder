@@ -558,6 +558,19 @@ function getLadderBodyEl() {
   return document.getElementById("ladder-body");
 }
 
+// Phones show a short Area label (design.css hides .area-full under 700px);
+// unknown areas fall back to the full name, truncated by CSS.
+const AREA_SHORT = {
+  "Arlington": "Arl", "South Arlington": "S Arl", "Falls Church": "FC",
+  "Alexandria": "Alex", "McLean": "McL", "DC": "DC", "Herndon": "Hern",
+  "Bethesda": "Beth", "Other DMV": "DMV"
+};
+function areaCellHtml(area) {
+  const full = escapeHtml(area || "");
+  const short = escapeHtml(AREA_SHORT[area] || area || "");
+  return `<span class="area-full">${full}</span><span class="area-short" aria-hidden="true">${short}</span>`;
+}
+
 function getLadderColspan() {
   return state.ladder.mode === "rating-climb" ? 6 : LADDER_COLUMN_COUNT;
 }
@@ -569,7 +582,7 @@ function getLadderColspan() {
 const LADDER_HEAD_HTML = `
         <th class="c-rank" data-sort="season_rank">Rank</th>
         <th class="c-name" data-sort="name">Name</th>
-        <th class="c-text" data-sort="area">Area</th>
+        <th class="c-text c-area" data-sort="area">Area</th>
         <th class="num c-pri" data-sort="ladder_points" title="Includes drop-in game points">Points</th>
         <th class="num c-pri c-wl" data-sort="wins" data-label="W–L" title="Wins–losses">W–L</th>
         <th class="num c-pri" data-sort="dynamic_rating">Rating</th>
@@ -1129,7 +1142,7 @@ function renderLadder(players) {
       <tr class="${rowClass}">
         <td class="c-rank">${badge}${moveHtml}</td>
         <td class="c-name"><a class="player-link" href="player.html?id=${player.id}" title="${escapeHtml(player.name || "")}">${escapeHtml(player.name || "")}</a>${youTag}</td>
-        <td class="c-text" title="${escapeHtml(player.area || "")}">${escapeHtml(player.area || "")}</td>
+        <td class="c-text c-area" title="${escapeHtml(player.area || "")}">${areaCellHtml(player.area)}</td>
         <td class="num c-pri">${player.ladder_points ?? 0}</td>
         <td class="num c-pri c-wl">${player.wins ?? 0}-${player.losses ?? 0}</td>
         <td class="num c-pri">${formatDisplayRating(player.dynamic_rating)}</td>
