@@ -264,59 +264,6 @@ body {
 }
 
 /* =========================
-   HEAD-TO-HEAD TABLE
-========================= */
-
-.h2h-table {
-  table-layout: fixed;
-  width: auto;
-  min-width: 0;
-}
-
-.h2h-table th,
-.h2h-table td {
-  padding: 8px 10px;
-}
-
-.h2h-table th:first-child,
-.h2h-table td:first-child {
-  width: 130px;
-  white-space: normal;
-  word-break: break-word;
-}
-
-.h2h-table th.num,
-.h2h-table td.num {
-  width: 56px;
-  text-align: right;
-  white-space: nowrap;
-}
-
-/* H2H + Doubles Partners two-column layout */
-.h2h-doubles-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0;
-  margin-bottom: 20px;
-}
-
-.h2h-doubles-grid .card {
-  margin-bottom: 20px;
-}
-
-@media (min-width: 768px) {
-  .h2h-doubles-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    align-items: start;
-  }
-
-  .h2h-doubles-grid .card {
-    margin-bottom: 0;
-  }
-}
-
-/* =========================
    MATCH OF THE WEEK
 ========================= */
 
@@ -6392,3 +6339,37 @@ fieldset.feedback-q {
 }
 
 .season-archive-picker { margin-top: 12px; }
+
+/* Player profile: opponents & partners (one combined table) */
+.pcr-note { margin: -4px 0 12px; }
+.pcr-wrap { overflow-x: auto; }
+.pcr-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+.pcr-table th {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 2px solid var(--border);
+  text-align: left;
+}
+.pcr-table th,
+.pcr-table td { padding: 7px 10px; }
+.pcr-table .num { width: 72px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pcr-table tbody tr { border-bottom: 1px solid #e8ede9; }
+.pcr-table tbody tr:nth-child(odd) { background: #f8faf9; }
+.pcr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcr-rec { font-weight: 600; }
+.pcr-up { color: var(--green-dark, #1f4d3a); }
+.pcr-down { color: #a33a2e; }
+.pcr-none { color: #b8c2bc; font-weight: 400; }
+.pcr-total { font-weight: 800; }
+
+@media (max-width: 480px) {
+  .pcr-table th,
+  .pcr-table td { padding: 7px 6px; }
+  .pcr-table .num { width: 52px; }
+}

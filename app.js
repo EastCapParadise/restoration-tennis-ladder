@@ -175,8 +175,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("player-profile")) {
       await loadPlayerProfile();
     }
-    if (document.getElementById("player-h2h-section")) await loadPlayerH2H();
-    if (document.getElementById("player-doubles-section")) await loadDoublesPartners();
+    if (document.getElementById("player-court-section")) await loadPlayerCourtmates();
 
     if (document.getElementById("player-match-history")) {
       await loadPlayerMatchHistory();
@@ -1752,179 +1751,99 @@ async function loadMatchOfWeek() {
 }
 
 /* =========================
-   HEAD-TO-HEAD RECORDS
+   OPPONENTS & PARTNERS
 ========================= */
 
-async function loadPlayerH2H() {
-  const container = document.getElementById("player-h2h-section");
+// One row per player the profile player has shared a court with in a
+// completed singles/doubles match: record against them (as opponents, singles
+// or doubles), record with them (as doubles partners), and total matches
+// together. Mini-games and incomplete matches have no W-L, so they're left
+// out — the same rule the old Head-to-Head / Doubles Partners tables used.
+function computeCourtmates(matches, pid) {
+  const people = new Map();
+  const entry = (id) => {
+    if (!people.has(id)) people.set(id, { id, vsW: 0, vsL: 0, withW: 0, withL: 0 });
+    return people.get(id);
+  };
+  for (const m of matches) {
+    if (m.match_type === "mini" || m.match_type === "retired" || m.is_completed === false) continue;
+    if (m.winner_team !== 1 && m.winner_team !== 2) continue;
+    const team1 = [m.team1_player1_id, m.team1_player2_id].filter(Boolean).map(Number);
+    const team2 = [m.team2_player1_id, m.team2_player2_id].filter(Boolean).map(Number);
+    const onTeam1 = team1.includes(pid);
+    if (!onTeam1 && !team2.includes(pid)) continue;
+    const won = m.winner_team === (onTeam1 ? 1 : 2);
+    for (const id of onTeam1 ? team1 : team2) {
+      if (id !== pid) won ? entry(id).withW++ : entry(id).withL++;
+    }
+    for (const id of onTeam1 ? team2 : team1) {
+      won ? entry(id).vsW++ : entry(id).vsL++;
+    }
+  }
+  return [...people.values()].map(p => ({ ...p, total: p.vsW + p.vsL + p.withW + p.withL }));
+}
+
+function courtRecordCell(w, l) {
+  if (!w && !l) return `<td class="num pcr-rec pcr-none">—</td>`;
+  const cls = w > l ? "pcr-up" : w < l ? "pcr-down" : "";
+  return `<td class="num pcr-rec ${cls}">${w}-${l}</td>`;
+}
+
+async function loadPlayerCourtmates() {
+  const container = document.getElementById("player-court-section");
   if (!container) return;
 
   const playerId = getPlayerIdFromUrl();
   if (!playerId) { container.style.display = "none"; return; }
 
   try {
-    const matches = await fetchMatchesForPlayer(playerId);
-    if (!matches.length) { container.style.display = "none"; return; }
-
     const pid = Number(playerId);
-    const h2h = {};
+    const rows = computeCourtmates(await fetchMatchesForPlayer(playerId), pid);
 
-    for (const match of matches) {
-      if (match.match_type === "mini" || match.match_type === "retired") continue; // excluded from H2H
-      const onTeam1 = [match.team1_player1_id, match.team1_player2_id].includes(pid);
-      const won = onTeam1 ? match.winner_team === 1 : match.winner_team === 2;
-      const opponentIds = onTeam1
-        ? [match.team2_player1_id, match.team2_player2_id]
-        : [match.team1_player1_id, match.team1_player2_id];
-
-      for (const oppId of opponentIds.filter(Boolean)) {
-        if (!h2h[oppId]) h2h[oppId] = { wins: 0, losses: 0 };
-        won ? h2h[oppId].wins++ : h2h[oppId].losses++;
-      }
+    const heading = `<h2>Opponents &amp; Partners</h2>`;
+    if (!rows.length) {
+      container.innerHTML = `${heading}<p class="small-text pcr-note">No completed matches yet.</p>`;
+      return;
     }
 
-    const opponentIds = Object.keys(h2h).map(Number);
-    if (!opponentIds.length) { container.style.display = "none"; return; }
+    const { data: nameRows, error } = await supabaseClient
+      .from("players").select("id, name").in("id", rows.map(r => r.id));
+    if (error) throw error;
+    const nameMap = {};
+    (nameRows || []).forEach(p => { nameMap[p.id] = p.name; });
 
-    const { data: oppData } = await supabaseClient
-      .from("players").select("id, name").in("id", opponentIds);
-
-    const oppMap = {};
-    (oppData || []).forEach(p => { oppMap[p.id] = p; });
-
-    const sorted = opponentIds.sort((a, b) => {
-      const ta = h2h[a].wins + h2h[a].losses;
-      const tb = h2h[b].wins + h2h[b].losses;
-      return tb - ta;
-    });
+    rows.sort((a, b) =>
+      b.total - a.total || (nameMap[a.id] || "").localeCompare(nameMap[b.id] || ""));
 
     container.style.display = "";
     container.innerHTML = `
-      <h2>Head-to-Head Records</h2>
-      <div class="table-wrap">
-        <table class="h2h-table">
+      ${heading}
+      <p class="small-text pcr-note">Everyone they've shared a court with in completed singles and doubles. Most matches together first.</p>
+      <div class="pcr-wrap">
+        <table class="pcr-table">
           <thead>
             <tr>
-              <th>Opponent</th>
-              <th class="num">W</th>
-              <th class="num">L</th>
-              <th class="num">Win %</th>
+              <th>Player</th>
+              <th class="num" title="Record against them as opponents (singles or doubles)">Vs.</th>
+              <th class="num" title="Record with them as doubles partners">With</th>
+              <th class="num" title="Completed matches on court together, either way">Total</th>
             </tr>
           </thead>
           <tbody>
-            ${sorted.map(oppId => {
-              const rec = h2h[oppId];
-              const opp = oppMap[oppId];
-              const total = rec.wins + rec.losses;
-              const pct = total > 0 ? Math.round((rec.wins / total) * 100) : 0;
-              const nameHtml = opp
-                ? `<a href="player.html?id=${opp.id}" class="player-link">${escapeHtml(opp.name)}</a>`
-                : "Unknown";
-              return `<tr>
-                <td>${nameHtml}</td>
-                <td class="num">${rec.wins}</td>
-                <td class="num">${rec.losses}</td>
-                <td class="num">${pct}%</td>
-              </tr>`;
-            }).join("")}
+            ${rows.map(r => `<tr>
+              <td class="pcr-name">${nameMap[r.id]
+                ? `<a href="player.html?id=${r.id}" class="player-link">${escapeHtml(nameMap[r.id])}</a>`
+                : "Unknown"}</td>
+              ${courtRecordCell(r.vsW, r.vsL)}
+              ${courtRecordCell(r.withW, r.withL)}
+              <td class="num pcr-total">${r.total}</td>
+            </tr>`).join("")}
           </tbody>
         </table>
       </div>
     `;
   } catch (error) {
-    console.error("H2H load error:", error);
-    container.style.display = "none";
-  }
-}
-
-/* =========================
-   DOUBLES PARTNERS TABLE
-========================= */
-
-async function loadDoublesPartners() {
-  const container = document.getElementById("player-doubles-section");
-  if (!container) return;
-
-  const playerId = getPlayerIdFromUrl();
-  if (!playerId) { container.style.display = "none"; return; }
-
-  const emptyState = () => {
-    container.innerHTML = `
-      <h2>🤝 Doubles Partners</h2>
-      <p class="small-text" style="color: var(--muted); margin: 0;">No doubles matches yet</p>
-    `;
-  };
-
-  try {
-    const matches = await fetchMatchesForPlayer(playerId);
-    const pid = Number(playerId);
-
-    const doubles = matches.filter(m => m.match_type === "Doubles");
-    if (!doubles.length) { emptyState(); return; }
-
-    const partners = {};
-
-    for (const match of doubles) {
-      const onTeam1 = [match.team1_player1_id, match.team1_player2_id].includes(pid);
-      const won = onTeam1 ? match.winner_team === 1 : match.winner_team === 2;
-
-      const partnerId = onTeam1
-        ? (match.team1_player1_id === pid ? match.team1_player2_id : match.team1_player1_id)
-        : (match.team2_player1_id === pid ? match.team2_player2_id : match.team2_player1_id);
-
-      if (!partnerId) continue;
-      if (!partners[partnerId]) partners[partnerId] = { wins: 0, losses: 0 };
-      won ? partners[partnerId].wins++ : partners[partnerId].losses++;
-    }
-
-    const partnerIds = Object.keys(partners).map(Number);
-    if (!partnerIds.length) { emptyState(); return; }
-
-    const { data: partnerData } = await supabaseClient
-      .from("players").select("id, name").in("id", partnerIds);
-
-    const partnerMap = {};
-    (partnerData || []).forEach(p => { partnerMap[p.id] = p; });
-
-    const sorted = [...partnerIds].sort((a, b) => {
-      const ta = partners[a].wins + partners[a].losses;
-      const tb = partners[b].wins + partners[b].losses;
-      if (tb !== ta) return tb - ta;
-      return (partnerMap[a]?.name || "").localeCompare(partnerMap[b]?.name || "");
-    });
-
-    container.innerHTML = `
-      <h2>🤝 Doubles Partners</h2>
-      <div class="table-wrap">
-        <table class="h2h-table">
-          <thead>
-            <tr>
-              <th>Partner</th>
-              <th class="num">W</th>
-              <th class="num">L</th>
-              <th class="num">Record</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${sorted.map(partnerId => {
-              const rec = partners[partnerId];
-              const partner = partnerMap[partnerId];
-              const nameHtml = partner
-                ? `<a href="player.html?id=${partner.id}" class="player-link">${escapeHtml(partner.name)}</a>`
-                : "Unknown";
-              return `<tr>
-                <td>${nameHtml}</td>
-                <td class="num">${rec.wins}</td>
-                <td class="num">${rec.losses}</td>
-                <td class="num">${rec.wins}-${rec.losses}</td>
-              </tr>`;
-            }).join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
-  } catch (error) {
-    console.error("Doubles partners load error:", error);
+    console.error("Opponents & partners load error:", error);
     container.style.display = "none";
   }
 }
@@ -6095,8 +6014,7 @@ function setupRealtimeSubscriptions() {
           if (document.getElementById("history-list")) await loadMatchHistory();
           if (document.getElementById("player-match-history")) await loadPlayerMatchHistory();
           if (document.getElementById("player-profile")) await loadPlayerProfile();
-          if (document.getElementById("player-h2h-section")) await loadPlayerH2H();
-          if (document.getElementById("player-doubles-section")) await loadDoublesPartners();
+          if (document.getElementById("player-court-section")) await loadPlayerCourtmates();
         }
       )
       .subscribe();
