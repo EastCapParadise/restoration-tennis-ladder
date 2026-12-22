@@ -6729,10 +6729,11 @@ async function loadSeasonArchivePage() {
 }
 
 /* ── Final Standings: end-of-season tournament (read-only) ───────────────────
-   The semifinals and final of each draw, built from the same data
-   tournament.html reads (tournament-data.js snapshot + tournament_results),
-   drawn as a compact vertical stack: two semifinals side by side, a thin
-   connector, then the final. Shown only with the season it closed out. */
+   Each draw, built from the same data tournament.html reads
+   (tournament-data.js snapshot + tournament_results). The 16-player Opens
+   are drawn as a full tree, rounds left to right; the 4-player Club as a
+   compact vertical stack: two semifinals side by side, a thin connector,
+   then the final. Shown only with the season it closed out. */
 
 function archiveTournamentSeason() {
   if (typeof tournamentConfig !== "function") return null;
@@ -6768,19 +6769,65 @@ function archiveTournamentMatch(match, extraClass) {
     </div>`;
 }
 
+function archiveChampion(final) {
+  const champ = final.result ? final[final.result.winnerSide] : null;
+  return champ && champ.known
+    ? `<p class="tb-champ"><span class="tb-champ-label">Champion</span> ${escapeHtml(champ.label)}</p>`
+    : "";
+}
+
+// Every round in its own column. Each match sits centered in an equal share
+// of the column, so it lands midway between the two that feed it and the
+// connecting lines are plain CSS (design.css, .tb-slot).
+function renderArchiveTree(id, rounds) {
+  const body = document.querySelector(`#${id} .tb-body`);
+  if (!body) return;
+  body.innerHTML = `
+    <p class="tb-scroll-hint" hidden>Swipe or scroll sideways to see every round <span aria-hidden="true">→</span></p>
+    <div class="tb-scroll-frame">
+      <div class="tb-scroll" role="region" aria-label="Full bracket">
+        <div class="tb-tree">
+          ${rounds.map((matches) => `
+            <div class="tb-round">
+              <div class="tb-round-label">${escapeHtml(matches[0].roundLabel)}</div>
+              <div class="tb-slots">${matches.map((m) => `
+                <div class="tb-slot"><div class="tb-slot-card">
+                  ${archiveTournamentMatch(m, "tb-tree-match")}
+                  ${m.round === "f" ? archiveChampion(m) : ""}
+                </div></div>`).join("")}
+              </div>
+            </div>`).join("")}
+        </div>
+      </div>
+    </div>`;
+
+  // The hint shows only if the tree is wider than its card; the edge fade
+  // also goes away once the last round is in view.
+  const scroller = body.querySelector(".tb-scroll");
+  const update = () => {
+    const extra = scroller.scrollWidth - scroller.clientWidth;
+    const scrolls = extra > 1;
+    body.querySelector(".tb-scroll-hint").hidden = !scrolls;
+    scroller.parentElement.classList.toggle("tb-more-right", scrolls && scroller.scrollLeft < extra - 4);
+    if (scrolls) scroller.tabIndex = 0;   // lets the arrow keys scroll it
+    else scroller.removeAttribute("tabindex");
+  };
+  scroller.addEventListener("scroll", update, { passive: true });
+  new ResizeObserver(update).observe(scroller);
+}
+
 function renderArchiveBracket(id, rounds) {
   const body = document.querySelector(`#${id} .tb-body`);
   if (!body) return;
   const final = rounds[rounds.length - 1][0];
   const semis = rounds[rounds.length - 2];
-  const champ = final.result ? (final.result.winnerSide === "a" ? final.a : final.b) : null;
   body.innerHTML = `
     <div class="tb-round-label">Semifinals</div>
     <div class="tb-semis">${semis.map((m) => archiveTournamentMatch(m, "tb-semi")).join("")}</div>
     <div class="tb-connector" aria-hidden="true"></div>
     <div class="tb-round-label tb-final-label">Final</div>
     ${archiveTournamentMatch(final, "tb-final")}
-    ${champ && champ.known ? `<p class="tb-champ"><span class="tb-champ-label">Champion</span> ${escapeHtml(champ.label)}</p>` : ""}`;
+    ${archiveChampion(final)}`;
 }
 
 async function loadArchiveTournament() {
@@ -6795,10 +6842,10 @@ async function loadArchiveTournament() {
       loadTournamentResults(supabaseClient)
     ]);
     [
-      { key: "men", id: "tb-men-open" },
-      { key: "women", id: "tb-women-open" },
-      { key: "club", id: "tb-men-club" }
-    ].forEach(({ key, id }) => renderArchiveBracket(id, buildTournamentDraw(key, field[key])));
+      { key: "men", id: "tb-men-open", render: renderArchiveTree },
+      { key: "women", id: "tb-women-open", render: renderArchiveTree },
+      { key: "club", id: "tb-men-club", render: renderArchiveBracket }
+    ].forEach(({ key, id, render }) => render(id, buildTournamentDraw(key, field[key])));
     // The section was hidden when the browser tried the #tournament-results jump
     if (location.hash === "#tournament-results" && !section.hidden) section.scrollIntoView();
   } catch (error) {
