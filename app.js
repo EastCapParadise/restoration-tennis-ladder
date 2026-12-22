@@ -1754,24 +1754,27 @@ async function loadMatchOfWeek() {
    OPPONENTS & PARTNERS
 ========================= */
 
-// One row per player the profile player has shared a court with in a
-// completed singles/doubles match: record against them (as opponents, singles
-// or doubles), record with them (as doubles partners), and total matches
-// together. Mini-games and incomplete matches have no W-L, so they're left
-// out — the same rule the old Head-to-Head / Doubles Partners tables used.
+// One row per player the profile player has shared a court with: record
+// against them (as opponents, singles or doubles), record with them (as
+// doubles partners), and total matches together. Incomplete matches have no
+// W-L, so they only add to the total. Drop-in mini-games are left out.
 function computeCourtmates(matches, pid) {
   const people = new Map();
   const entry = (id) => {
-    if (!people.has(id)) people.set(id, { id, vsW: 0, vsL: 0, withW: 0, withL: 0 });
+    if (!people.has(id)) people.set(id, { id, vsW: 0, vsL: 0, withW: 0, withL: 0, inc: 0 });
     return people.get(id);
   };
   for (const m of matches) {
-    if (m.match_type === "mini" || m.match_type === "retired" || m.is_completed === false) continue;
-    if (m.winner_team !== 1 && m.winner_team !== 2) continue;
+    if (m.match_type === "mini") continue;
     const team1 = [m.team1_player1_id, m.team1_player2_id].filter(Boolean).map(Number);
     const team2 = [m.team2_player1_id, m.team2_player2_id].filter(Boolean).map(Number);
     const onTeam1 = team1.includes(pid);
     if (!onTeam1 && !team2.includes(pid)) continue;
+    if (m.match_type === "retired" || m.is_completed === false) {
+      for (const id of [...team1, ...team2]) if (id !== pid) entry(id).inc++;
+      continue;
+    }
+    if (m.winner_team !== 1 && m.winner_team !== 2) continue;
     const won = m.winner_team === (onTeam1 ? 1 : 2);
     for (const id of onTeam1 ? team1 : team2) {
       if (id !== pid) won ? entry(id).withW++ : entry(id).withL++;
@@ -1780,7 +1783,7 @@ function computeCourtmates(matches, pid) {
       won ? entry(id).vsW++ : entry(id).vsL++;
     }
   }
-  return [...people.values()].map(p => ({ ...p, total: p.vsW + p.vsL + p.withW + p.withL }));
+  return [...people.values()].map(p => ({ ...p, total: p.vsW + p.vsL + p.withW + p.withL + p.inc }));
 }
 
 function courtRecordCell(w, l) {
@@ -1802,7 +1805,7 @@ async function loadPlayerCourtmates() {
 
     const heading = `<h2>Opponents &amp; Partners</h2>`;
     if (!rows.length) {
-      container.innerHTML = `${heading}<p class="small-text pcr-note">No completed matches yet.</p>`;
+      container.innerHTML = `${heading}<p class="small-text pcr-note">No matches yet.</p>`;
       return;
     }
 
@@ -1818,7 +1821,7 @@ async function loadPlayerCourtmates() {
     container.style.display = "";
     container.innerHTML = `
       ${heading}
-      <p class="small-text pcr-note">Everyone they've shared a court with in completed singles and doubles. Most matches together first.</p>
+      <p class="small-text pcr-note">Everyone they've shared a court with in singles and doubles. Total includes incomplete matches. Most matches together first.</p>
       <div class="pcr-wrap">
         <table class="pcr-table">
           <thead>
@@ -1826,7 +1829,7 @@ async function loadPlayerCourtmates() {
               <th>Player</th>
               <th class="num" title="Record against them as opponents (singles or doubles)">Vs.</th>
               <th class="num" title="Record with them as doubles partners">With</th>
-              <th class="num" title="Completed matches on court together, either way">Total</th>
+              <th class="num" title="Matches on court together, either way, including incomplete matches">Total</th>
             </tr>
           </thead>
           <tbody>
