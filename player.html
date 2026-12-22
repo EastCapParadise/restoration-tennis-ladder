@@ -22,7 +22,7 @@
   <meta name="robots" content="index, follow">
   <meta property="og:site_name" content="Restoration Tennis Ladder">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="style.css?v=64">
+  <link rel="stylesheet" href="style.css?v=65">
 </head>
 <body>
   <header class="site-header">
@@ -69,18 +69,6 @@
     </section>
 
     <div class="match-preview-btn-wrap" id="match-preview-btn-wrap"></div>
-
-    <section class="card" id="gauntlet-section"></section>
-
-    <section class="card" id="rating-trend-section">
-      <h2>Rating History</h2>
-      <canvas id="rating-trend-canvas" style="max-height: 220px;"></canvas>
-    </section>
-
-    <section class="card" id="points-rank-section">
-      <h2>📈 Points &amp; Ranking History</h2>
-      <canvas id="points-rank-canvas" style="max-height: 260px; width: 100%;"></canvas>
-    </section>
 
     <div class="h2h-doubles-grid">
       <section class="card" id="player-h2h-section">
@@ -142,10 +130,9 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="season-archives.js?v=2"></script>
-  <script src="app.js?v=71"></script>
+  <script src="app.js?v=72"></script>
 <script>
   (function() {
     var p = location.pathname.split('/').pop() || 'index.html';
