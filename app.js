@@ -211,6 +211,18 @@ const REGULAR_SEASON = {
   archivePage: "final-standings.html"
 };
 
+// The season live standings belong to. Every newly reported match is tagged
+// with it (matches.season_year), and everything computed from match rows for
+// the live ladder — SOS, Hot/Slide status, incomplete-match games, pending
+// incomplete lookups, profile season tiles — only reads rows from it. Older
+// seasons stay in the database as history. Bump this at each season reset,
+// together with the players-table reset (see supabase/season_2027_reset.sql).
+const CURRENT_SEASON = 2027;
+
+function isCurrentSeasonMatch(match) {
+  return Number(match?.season_year) === CURRENT_SEASON;
+}
+
 function isRegularSeasonClosed() {
   if (new URLSearchParams(window.location.search).get("preview") === "season-closed") return true;
   return regularSeasonCutoffPassed();
@@ -689,6 +701,7 @@ async function fetchRecentMatchesForStatus() {
       team2_player1_id,
       team2_player2_id
     `)
+    .eq("season_year", CURRENT_SEASON)
     .order("date_played", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(100);
@@ -710,7 +723,8 @@ async function fetchAllMatchesForSOS() {
       team1_player1_id, team1_player2_id,
       team2_player1_id, team2_player2_id,
       team1_avg_rating, team2_avg_rating
-    `);
+    `)
+    .eq("season_year", CURRENT_SEASON);
   if (error) {
     console.error("SOS match fetch error:", error);
     return [];
@@ -2345,7 +2359,7 @@ async function handleRetiredMatchSubmit(form, message, showReportError) {
       date_played:        datePlayed,
       submitted_by_name:  submittedBy,
       match_notes:        matchNotes,
-      season_year:        new Date(datePlayed).getFullYear(),
+      season_year:        CURRENT_SEASON,
       team1_player1_id:   Number(t1p1Id),
       team1_player2_id:   t1p2Id ? Number(t1p2Id) : null,
       team2_player1_id:   Number(t2p1Id),
@@ -2449,7 +2463,7 @@ async function handleMiniGameSubmit(form, message, showReportError) {
     date_played:       datePlayed,
     submitted_by_name: submittedBy || null,
     match_notes:       matchNotes,
-    season_year:       new Date(datePlayed).getFullYear(),
+    season_year:       CURRENT_SEASON,
     team1_player1_id:  p1Id,
     team1_player2_id:  isMiniDoubles ? p2Id : null,
     team2_player1_id:  p3Id,
@@ -3079,7 +3093,7 @@ function buildMatchPayload({ formData, hydrated, scoringResult }) {
     date_played: formData.datePlayed,
     submitted_by_name: formData.submittedBy || null,
     match_notes: formData.matchNotes || null,
-    season_year: new Date(formData.datePlayed).getFullYear(),
+    season_year: CURRENT_SEASON,
     team1_player1_id: Number(formData.team1Player1Id),
     team1_player2_id: formData.matchType === "Doubles" ? Number(formData.team1Player2Id) : null,
     team2_player1_id: Number(formData.team2Player1Id),
@@ -3559,6 +3573,7 @@ async function fetchMatches() {
       date_played,
       submitted_by_name,
       created_at,
+      season_year,
       team1_player1_id,
       team1_player2_id,
       team2_player1_id,
@@ -4108,7 +4123,7 @@ async function loadMatchHistory() {
             ${match.match_notes ? `<div class="history-meta"><strong>Notes:</strong> ${escapeHtml(match.match_notes)}</div>` : ""}
             <div class="match-extras">${partRows}</div>
             <div class="history-card-actions history-card-actions-full">
-              <button type="button" class="btn-complete-match history-complete-btn" data-match-id="${match.id}" data-retired-match="${retiredCardJson}">✅ Complete Match</button>
+              ${isCurrentSeasonMatch(match) ? `<button type="button" class="btn-complete-match history-complete-btn" data-match-id="${match.id}" data-retired-match="${retiredCardJson}">✅ Complete Match</button>` : ""}
               ${!match.photo_url ? `<button type="button" class="btn-add-photo history-add-photo-btn" data-match-id="${match.id}">📷 Add Photo</button>` : ""}
             </div>
           </div>
@@ -4179,7 +4194,7 @@ async function loadMatchHistory() {
               ${match.match_notes ? `<div class="expand-detail-meta"><strong>Notes:</strong> ${escapeHtml(match.match_notes)}</div>` : ""}
               <div class="match-extras">${partRows}</div>
               <div class="history-card-actions history-card-actions-full">
-                <button type="button" class="btn-complete-match history-complete-btn" data-match-id="${match.id}" data-retired-match="${retiredCardJson}">✅ Complete Match</button>
+                ${isCurrentSeasonMatch(match) ? `<button type="button" class="btn-complete-match history-complete-btn" data-match-id="${match.id}" data-retired-match="${retiredCardJson}">✅ Complete Match</button>` : ""}
                 ${!match.photo_url ? `<button type="button" class="btn-add-photo history-add-photo-btn" data-match-id="${match.id}">📷 Add Photo</button>` : ""}
               </div>
             </div>`;
@@ -4585,12 +4600,12 @@ async function loadPlayerProfile() {
       return;
     }
 
-    const seasonYear = REGULAR_SEASON.year;
+    const seasonYear = CURRENT_SEASON;
     const { bySeason, career } = computePlayerSeasonTotals(playerMatches, playerId);
     const season = bySeason.get(seasonYear) || emptyPlayerTotals();
     const seasonsPlayed = [...bySeason.keys()].length;
     const best = bestArchivedFinish(playerId);
-    const seasonLabel = `${seasonYear} Season${regularSeasonCutoffPassed() ? " · Final" : ""}`;
+    const seasonLabel = `${seasonYear} Season${seasonYear === REGULAR_SEASON.year && regularSeasonCutoffPassed() ? " · Final" : ""}`;
 
     const ratingDelta = (Number(player.matches_played) || 0) > 0
       ? roundToTwo(Number(player.dynamic_rating ?? 0) - Number(player.initial_rating ?? 0))
@@ -4940,7 +4955,7 @@ function playerMatchRowHtml(match, playerId, playerMap, sexMap) {
       ${match.match_notes ? `<div class="expand-detail-meta"><strong>Notes:</strong> ${escapeHtml(match.match_notes)}</div>` : ""}
       <div class="match-extras">${partRows}</div>
       <div class="history-card-actions history-card-actions-full">
-        <button type="button" class="btn-complete-match history-complete-btn" data-match-id="${match.id}" data-retired-match="${retiredJson}">✅ Complete Match</button>
+        ${isCurrentSeasonMatch(match) ? `<button type="button" class="btn-complete-match history-complete-btn" data-match-id="${match.id}" data-retired-match="${retiredJson}">✅ Complete Match</button>` : ""}
         ${!match.photo_url ? `<button type="button" class="btn-add-photo history-add-photo-btn" data-match-id="${match.id}">📷 Add Photo</button>` : ""}
       </div>`;
   } else {
@@ -5112,6 +5127,16 @@ async function openCompleteMatchModal(matchId, retiredMatch, { onComplete } = {}
     showShareToast("Season 2026 has wrapped up — match reporting is closed.");
     return;
   }
+  {
+    const { data: row, error: seasonErr } = await supabaseClient
+      .from("matches").select("season_year").eq("id", matchId).maybeSingle();
+    if (seasonErr || !row || !isCurrentSeasonMatch(row)) {
+      showShareToast(seasonErr || !row
+        ? "Couldn't load that match — try again."
+        : `This incomplete match is from Season ${row.season_year}, which is closed.`);
+      return;
+    }
+  }
 
   // Fetch fresh player names
   const allIds = [retiredMatch.team1_player1_id, retiredMatch.team1_player2_id,
@@ -5198,6 +5223,7 @@ async function findPendingIncompleteMatch({ isDoubles, team1Ids, team2Ids }) {
     .select("id, date_played, score_text, submitted_by_name, match_notes, team1_player1_id, team1_player2_id, team2_player1_id, team2_player2_id")
     .eq("match_type", "retired")
     .eq("is_completed", false)
+    .eq("season_year", CURRENT_SEASON)
     .in("team1_player1_id", allIds)
     .order("date_played", { ascending: false });
   if (error) {
@@ -5272,7 +5298,7 @@ async function handleCompleteMatch(matchId, originalMatch, overlay, isDoubles, o
       score_text: scoreText, date_played: datePlayed,
       submitted_by_name: originalMatch.submitted_by_name || null,
       match_notes: originalMatch.match_notes || null,
-      season_year: new Date(datePlayed).getFullYear(),
+      season_year: CURRENT_SEASON,
       team1_player1_id: originalMatch.team1_player1_id,
       team1_player2_id: originalMatch.team1_player2_id || null,
       team2_player1_id: originalMatch.team2_player1_id,

@@ -10,6 +10,15 @@ const SUPABASE_ANON_KEY = 'sb_publishable_CgGyn2sReCxWz6Li9QnWnw_kC-8CgVO';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const ADMIN_PASSWORD   = 'RestoAdmin';
+
+// Must match CURRENT_SEASON in app.js. The recalculation replays only this
+// season's matches (players start from initial_rating = their season-start
+// rating), and matches from closed seasons can't be edited, completed, voided
+// or deleted here — they're permanent history behind the frozen archive.
+const CURRENT_SEASON = 2027;
+const isCurrentSeason = (m) => Number(m?.season_year) === CURRENT_SEASON;
+const closedSeasonNote = (m) =>
+  `<span style="color:var(--muted);font-size:12px;white-space:nowrap">Season ${esc(String(m?.season_year ?? '?'))} · closed</span>`;
 const ADMIN_SESSION    = 'rtl_admin_access';
 
 // ─── Tiny helpers ────────────────────────────────────────────────────────────
@@ -231,10 +240,12 @@ async function runRecalculation(log) {
   const [miniMatchRes, retiredMatchRes] = await Promise.all([
     db.from('matches')
       .select('team1_player1_id, team1_player2_id, team2_player1_id, team2_player2_id, mini_games_won_p1, mini_games_won_p3, ladder_points_p1, ladder_points_p2, ladder_points_p3, ladder_points_p4')
-      .eq('match_type', 'mini'),
+      .eq('match_type', 'mini')
+      .eq('season_year', CURRENT_SEASON),
     db.from('matches')
       .select('team1_player1_id, team1_player2_id, team2_player1_id, team2_player2_id')
       .eq('match_type', 'retired')
+      .eq('season_year', CURRENT_SEASON)
       // Only still-pending rows earn the flat 5 — a completed one must never add it on top of the real result
       .eq('is_completed', false),
   ]);
@@ -292,11 +303,12 @@ async function runRecalculation(log) {
       team1_player1_id, team1_player2_id, team2_player1_id, team2_player2_id,
       set1_team1_games, set1_team2_games, set2_team1_games, set2_team2_games,
       set3_team1_games, set3_team2_games`)
+    .eq('season_year', CURRENT_SEASON)
     .order('date_played', { ascending: true })
     .order('created_at', { ascending: true });
   if (mErr) return { success: false, error: mErr.message };
 
-  log('ok', `Loaded ${matches.length} matches to replay.`);
+  log('ok', `Loaded ${matches.length} Season ${CURRENT_SEASON} matches to replay.`);
 
   // Replay each match — skip mini-games and retired matches (they don't affect ratings)
   for (const m of matches) {
@@ -513,7 +525,7 @@ async function loadMatches() {
         team1_player1_id, team1_player2_id, team2_player1_id, team2_player2_id,
         ladder_points_p1, ladder_points_p2, ladder_points_p3, ladder_points_p4,
         set1_team1_games, set1_team2_games, set2_team1_games, set2_team2_games,
-        set3_team1_games, set3_team2_games, photo_url`)
+        set3_team1_games, set3_team2_games, photo_url, season_year`)
       .order('date_played', { ascending: false })
       .order('created_at', { ascending: false }),
     db.from('players').select('id, name'),
@@ -552,9 +564,10 @@ async function loadMatches() {
       <td>
         <div class="adm-action-group">
           ${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="Photo" style="width:40px;height:40px;object-fit:cover;border-radius:4px;vertical-align:middle;border:1px solid #dde6e0;">` : ''}
+          ${isCurrentSeason(m) ? `
           ${!isRetired ? `<button class="adm-btn adm-btn-sm adm-btn-warning edit-score-btn" data-id="${m.id}">Edit Score</button>` : ''}
           ${isRetired ? `<button class="adm-btn adm-btn-sm adm-btn-primary complete-retired-btn" data-id="${m.id}">✅ Complete</button>` : ''}
-          <button class="adm-btn adm-btn-sm adm-btn-danger void-btn" data-id="${m.id}">Void</button>
+          <button class="adm-btn adm-btn-sm adm-btn-danger void-btn" data-id="${m.id}">Void</button>` : closedSeasonNote(m)}
           ${m.photo_url ? `<button class="adm-btn adm-btn-sm adm-btn-secondary remove-photo-btn" data-id="${m.id}">🗑️ Photo</button>` : ''}
         </div>
       </td>
@@ -609,7 +622,7 @@ async function removeMatchPhoto(matchId) {
 
 async function voidMatch(matchId) {
   const match = allMatches.find(m => m.id === matchId);
-  if (!match) return;
+  if (!match || !isCurrentSeason(match)) return;
 
   const n1 = playerNameMap[match.team1_player1_id] || '?';
   const n3 = playerNameMap[match.team2_player1_id] || '?';
@@ -664,7 +677,7 @@ async function voidMatch(matchId) {
 
 async function adminCompleteRetiredMatch(matchId) {
   const match = allMatches.find(m => m.id === matchId);
-  if (!match || match.match_type !== 'retired') return;
+  if (!match || match.match_type !== 'retired' || !isCurrentSeason(match)) return;
 
   const retiredData = {
     id: match.id,
@@ -690,7 +703,7 @@ let editingMatchId = null;
 
 function openEditScore(matchId) {
   const m = allMatches.find(x => x.id === matchId);
-  if (!m) return;
+  if (!m || !isCurrentSeason(m)) return;
   editingMatchId = matchId;
 
   const n1 = playerNameMap[m.team1_player1_id] || '?';
@@ -1433,7 +1446,7 @@ async function loadDropInLog() {
     .select(`id, date_played, team1_player1_id, team1_player2_id,
              team2_player1_id, team2_player2_id,
              mini_games_won_p1, mini_games_won_p3,
-             ladder_points_p1, ladder_points_p2, ladder_points_p3, ladder_points_p4`)
+             ladder_points_p1, ladder_points_p2, ladder_points_p3, ladder_points_p4, season_year`)
     .eq('match_type', 'mini')
     .order('date_played', { ascending: false })
     .order('created_at',  { ascending: false });
@@ -1499,7 +1512,7 @@ async function loadDropInLog() {
       <td class="num">${esc(score)}</td>
       <td class="num">${esc(ptsAStr)}</td>
       <td class="num">${esc(ptsBStr)}</td>
-      <td><button class="adm-btn adm-btn-sm adm-btn-danger dropin-del-btn" data-id="${m.id}">🗑️ Delete</button>${dupNote}</td>
+      <td>${isCurrentSeason(m) ? `<button class="adm-btn adm-btn-sm adm-btn-danger dropin-del-btn" data-id="${m.id}">🗑️ Delete</button>` : closedSeasonNote(m)}${dupNote}</td>
     </tr>`;
   }).join('');
 
@@ -1511,7 +1524,7 @@ async function loadDropInLog() {
 
 async function deleteDropIn(matchId, matches) {
   const m = matches.find(x => String(x.id) === String(matchId));
-  if (!m) return;
+  if (!m || !isCurrentSeason(m)) return;
 
   const ok = await showConfirm('Delete Drop-In Result', 'Delete this drop-in result? Points will be recalculated.');
   if (!ok) return;
